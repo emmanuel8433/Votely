@@ -147,17 +147,21 @@ export function GoogleAuthButton({
         if (googleBtnContainerRef.current) {
           googleBtnContainerRef.current.innerHTML = "";
 
-          // Use 'medium' size (32px single-line) which strictly disables Google's multi-line personalized email card
-          const buttonTextType = text.toLowerCase().includes("sign up") ? "signup_with" : "signin_with";
+          const containerWidth =
+            googleBtnContainerRef.current.parentElement?.clientWidth ||
+            googleBtnContainerRef.current.clientWidth ||
+            360;
+          // Dynamically fill the container up to Google's 400px limit
+          const buttonWidth = Math.min(Math.max(containerWidth, 240), 400);
 
           window.google.accounts.id.renderButton(googleBtnContainerRef.current, {
             type: "standard",
             theme: "outline",
-            size: "medium",
-            text: buttonTextType,
-            shape: "rectangular",
-            logo_alignment: "left",
-            width: 280,
+            size: "large",
+            text: "continue_with",
+            shape: "pill",
+            logo_alignment: "center",
+            width: buttonWidth,
           });
 
           setIsGisReady(true);
@@ -265,7 +269,7 @@ export function GoogleAuthButton({
           type="button"
           onClick={handleGoogleAuth}
           disabled={disabled || isLoading}
-          className="w-full max-w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-navy/15 bg-white text-navy font-semibold text-sm hover:bg-slate-50 active:bg-slate-100 transition-all shadow-2xs hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-full border border-navy/15 bg-white text-navy font-semibold text-sm hover:bg-slate-50 active:bg-slate-100 transition-all shadow-2xs hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <div className="h-4 w-4 rounded-full border-2 border-teal border-t-transparent animate-spin shrink-0" />
