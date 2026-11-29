@@ -147,21 +147,17 @@ export function GoogleAuthButton({
         if (googleBtnContainerRef.current) {
           googleBtnContainerRef.current.innerHTML = "";
 
-          const containerWidth = googleBtnContainerRef.current.clientWidth || 320;
-          // Constrain width to 320px max so it fits comfortably inside the form card without spilling
-          const buttonWidth = Math.min(Math.max(containerWidth, 200), 320);
-
-          // Force 'signin_with' or 'signup_with' to render a standard single-line button and disable the personalized email card
+          // Use 'medium' size (32px single-line) which strictly disables Google's multi-line personalized email card
           const buttonTextType = text.toLowerCase().includes("sign up") ? "signup_with" : "signin_with";
 
           window.google.accounts.id.renderButton(googleBtnContainerRef.current, {
             type: "standard",
             theme: "outline",
-            size: "large",
+            size: "medium",
             text: buttonTextType,
             shape: "rectangular",
             logo_alignment: "left",
-            width: buttonWidth,
+            width: 280,
           });
 
           setIsGisReady(true);
