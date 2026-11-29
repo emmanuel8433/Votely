@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { isSupabaseConfigured, supabaseClient } from "@/lib/supabase/client";
 import { store } from "@/lib/store";
@@ -31,6 +31,9 @@ export function GoogleAuthButton({
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
+  // Ref to hold the OAuth2 token client (popup flow)
+  const tokenClientRef = useRef<any>(null);
+
   // Helper to determine target redirect path
   const getTargetPath = useCallback((): string => {
     let target = redirectTo;
@@ -45,23 +48,17 @@ export function GoogleAuthButton({
     return target || "/vote";
   }, [redirectTo]);
 
-  // Handle Google ID token returned directly on votelysystem.vercel.app
-  const handleCredentialResponse = useCallback(
-    async (response: { credential?: string }) => {
-      if (!response?.credential) return;
+  // Core sign-in handler: accepts a Google ID token and signs in via Supabase
+  const signInWithIdToken = useCallback(
+    async (idToken: string) => {
       setIsLoading(true);
-
       try {
-        if (!isSupabaseConfigured()) {
-          throw new Error("Supabase is not configured.");
-        }
-
         const client = supabaseClient();
-        if (!client) throw new Error("Supabase client is unavailable.");
+        if (!client) throw new Error("Supabase client unavailable.");
 
         const { data, error } = await client.auth.signInWithIdToken({
           provider: "google",
-          token: response.credential,
+          token: idToken,
         });
 
         if (error) throw new Error(error.message);
@@ -100,7 +97,62 @@ export function GoogleAuthButton({
     [getTargetPath, onError, router]
   );
 
-  // Initialize GIS in the background for One Tap — no renderButton call
+  // Handle Google One Tap credential response (ID token)
+  const handleCredentialResponse = useCallback(
+    async (response: { credential?: string }) => {
+      if (!response?.credential) return;
+      await signInWithIdToken(response.credential);
+    },
+    [signInWithIdToken]
+  );
+
+  // Handle OAuth2 token client response (popup flow — shows votelysystem.vercel.app)
+  const handleTokenResponse = useCallback(
+    async (tokenResponse: any) => {
+      if (tokenResponse?.error) {
+        const msg = tokenResponse.error_description || tokenResponse.error || "Google sign-in cancelled.";
+        if (onError) onError(msg);
+        setIsLoading(false);
+        return;
+      }
+
+      // The OAuth2 implicit flow returns an id_token when openid scope is requested
+      const idToken: string | undefined = tokenResponse?.id_token;
+
+      if (idToken) {
+        await signInWithIdToken(idToken);
+        return;
+      }
+
+      // Fallback: if no id_token returned (some browsers), use Supabase OAuth redirect
+      try {
+        const client = supabaseClient();
+        if (client) {
+          const origin =
+            typeof window !== "undefined" && window.location.origin
+              ? window.location.origin.replace(/\/+$/, "")
+              : "https://votelysystem.vercel.app";
+
+          const callbackUrl = `${origin}/auth/callback?role=voter&next=${encodeURIComponent(getTargetPath())}`;
+          const { error } = await client.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: callbackUrl,
+              queryParams: { access_type: "offline", prompt: "select_account" },
+            },
+          });
+          if (error) throw new Error(error.message);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to authenticate with Google.";
+        if (onError) onError(msg);
+        setIsLoading(false);
+      }
+    },
+    [signInWithIdToken, onError, getTargetPath]
+  );
+
+  // Load GIS script and initialize both the ID token flow (One Tap) and the OAuth2 token client (popup)
   useEffect(() => {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
     if (!clientId || typeof window === "undefined") return;
@@ -108,22 +160,38 @@ export function GoogleAuthButton({
     let isMounted = true;
 
     const initGIS = () => {
-      if (!window.google?.accounts?.id || !isMounted) return;
+      if (!window.google?.accounts || !isMounted) return;
+
       try {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: handleCredentialResponse,
-          auto_select: false,
-          cancel_on_tap_outside: true,
-        });
-        // Trigger One Tap silently for returning users
-        window.google.accounts.id.prompt();
+        // 1. Initialize One Tap ID token flow (for returning users)
+        if (window.google.accounts.id) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: handleCredentialResponse,
+            auto_select: false,
+            cancel_on_tap_outside: true,
+          });
+          window.google.accounts.id.prompt();
+        }
+
+        // 2. Initialize OAuth2 token client for POPUP flow
+        //    - Opens a popup directly on votelysystem.vercel.app
+        //    - Google account chooser shows "continue to votelysystem.vercel.app"
+        //    - Returns id_token (via openid scope) to our domain — Supabase domain never shown
+        if (window.google.accounts.oauth2) {
+          tokenClientRef.current = window.google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: "openid profile email",
+            callback: handleTokenResponse,
+            prompt: "select_account",
+          });
+        }
       } catch (err) {
         console.warn("GIS init warning:", err);
       }
     };
 
-    if (window.google?.accounts?.id) {
+    if (window.google?.accounts) {
       initGIS();
     } else {
       const scriptId = "google-gsi-client";
@@ -136,17 +204,35 @@ export function GoogleAuthButton({
         script.defer = true;
         document.head.appendChild(script);
       }
-      script.addEventListener("load", () => { if (isMounted) initGIS(); });
+      script.addEventListener("load", () => {
+        if (isMounted) initGIS();
+      });
     }
 
-    return () => { isMounted = false; };
-  }, [handleCredentialResponse]);
+    return () => {
+      isMounted = false;
+    };
+  }, [handleCredentialResponse, handleTokenResponse]);
 
-  // Button click: trigger Google sign-in via Supabase OAuth
-  const handleGoogleAuth = async () => {
+  // Button click: open the Google account chooser popup on votelysystem.vercel.app
+  const handleGoogleAuth = useCallback(async () => {
     if (disabled || isLoading) return;
-    setIsLoading(true);
 
+    // Primary: OAuth2 popup — shows "continue to votelysystem.vercel.app"
+    if (tokenClientRef.current) {
+      setIsLoading(true);
+      try {
+        tokenClientRef.current.requestAccessToken({ prompt: "select_account" });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to open Google sign-in.";
+        if (onError) onError(msg);
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Fallback: Supabase OAuth redirect (used only when GIS script not loaded)
+    setIsLoading(true);
     try {
       const targetPath = getTargetPath();
 
@@ -156,10 +242,9 @@ export function GoogleAuthButton({
           const origin =
             typeof window !== "undefined" && window.location.origin
               ? window.location.origin.replace(/\/+$/, "")
-              : process.env.NEXT_PUBLIC_APP_URL || "https://votelysystem.vercel.app";
+              : "https://votelysystem.vercel.app";
 
           const callbackUrl = `${origin}/auth/callback?role=voter&next=${encodeURIComponent(targetPath)}`;
-
           const { error } = await client.auth.signInWithOAuth({
             provider: "google",
             options: {
@@ -167,7 +252,6 @@ export function GoogleAuthButton({
               queryParams: { access_type: "offline", prompt: "select_account" },
             },
           });
-
           if (error) throw new Error(error.message);
           return;
         }
@@ -184,7 +268,7 @@ export function GoogleAuthButton({
       if (onError) onError(msg);
       setIsLoading(false);
     }
-  };
+  }, [disabled, isLoading, getTargetPath, onError, router]);
 
   return (
     <button
@@ -197,8 +281,7 @@ export function GoogleAuthButton({
         "bg-white border border-navy/15",
         "text-navy font-semibold text-sm",
         "hover:bg-slate-50 active:bg-slate-100",
-        "transition-all duration-150",
-        "shadow-sm hover:shadow",
+        "transition-all duration-150 shadow-sm hover:shadow",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2",
         "disabled:opacity-60 disabled:cursor-not-allowed",
         className,
@@ -210,7 +293,6 @@ export function GoogleAuthButton({
       {isLoading ? (
         <div className="h-4 w-4 rounded-full border-2 border-teal border-t-transparent animate-spin shrink-0" />
       ) : (
-        /* Google "G" logo */
         <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
           <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
