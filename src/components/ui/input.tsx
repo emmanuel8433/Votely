@@ -2,19 +2,23 @@ import React, { useId } from "react";
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
+  labelRight?: React.ReactNode;
   error?: string;
   hint?: string;
 }
 
-export function Input({ label, error, hint, id, className = "", ...props }: InputProps) {
+export function Input({ label, labelRight, error, hint, id, className = "", ...props }: InputProps) {
   const generatedId = useId();
   const inputId = id || generatedId;
 
   return (
     <div className="w-full space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-semibold text-navy">
-        {label}
-      </label>
+      <div className="flex items-center justify-between">
+        <label htmlFor={inputId} className="block text-sm font-semibold text-navy">
+          {label}
+        </label>
+        {labelRight}
+      </div>
       <input
         id={inputId}
         aria-invalid={Boolean(error)}

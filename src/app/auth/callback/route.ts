@@ -25,10 +25,18 @@ function sanitizeRedirect(target: string | null): string {
 export async function GET(req: NextRequest) {
   const { searchParams, origin } = new URL(req.url);
   const code = searchParams.get("code");
+  const type = searchParams.get("type");
   const authError = searchParams.get("error_description") || searchParams.get("error");
-  const next = sanitizeRedirect(searchParams.get("next"));
+  const rawNext = searchParams.get("next");
+  const isPasswordRecovery = type === "recovery" || rawNext === "/reset-password";
+  const next = isPasswordRecovery ? "/reset-password" : sanitizeRedirect(rawNext);
 
   if (authError) {
+    if (isPasswordRecovery) {
+      return NextResponse.redirect(
+        `${origin}/forgot-password?error=${encodeURIComponent(authError)}`
+      );
+    }
     return NextResponse.redirect(
       `${origin}/login?role=voter&error=${encodeURIComponent(authError)}`
     );
@@ -58,9 +66,19 @@ export async function GET(req: NextRequest) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
       if (error) {
+        if (isPasswordRecovery) {
+          return NextResponse.redirect(
+            `${origin}/forgot-password?error=${encodeURIComponent(error.message)}`
+          );
+        }
         return NextResponse.redirect(
           `${origin}/login?role=voter&error=${encodeURIComponent(error.message)}`
         );
+      }
+
+      // If this is password recovery, redirect directly to reset password page without altering role
+      if (isPasswordRecovery) {
+        return NextResponse.redirect(`${origin}/reset-password`);
       }
 
       if (data?.user) {
@@ -92,6 +110,10 @@ export async function GET(req: NextRequest) {
         }
       }
     }
+  }
+
+  if (isPasswordRecovery) {
+    return NextResponse.redirect(`${origin}/reset-password`);
   }
 
   // Redirect to the login page first with oauth_success flag so the user

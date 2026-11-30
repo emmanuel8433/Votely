@@ -319,6 +319,14 @@ function LoginContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              labelRight={
+                <Link
+                  href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+                  className="text-xs font-semibold text-teal-600 hover:text-teal hover:underline transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              }
             />
 
             <Button
