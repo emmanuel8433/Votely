@@ -12,9 +12,9 @@ import {
   ShieldCheck,
   ChevronRight,
   ExternalLink,
-  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UserProfileMenu } from "@/components/navigation/user-profile-menu";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -77,7 +77,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const displayName = org?.name || "Organisation Workspace";
   const orgInitial = displayName.charAt(0).toUpperCase();
-  const userInitial = user.full_name ? user.full_name.charAt(0).toUpperCase() : "A";
 
   return (
     <div className="min-h-screen bg-ice flex flex-col text-ink">
@@ -129,24 +128,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <ExternalLink size={12} />
             </Link>
 
-            <div className="flex items-center gap-2 pl-2 border-l border-navy/10">
-              <span className="h-8 w-8 rounded-full bg-ice border border-navy/15 flex items-center justify-center text-xs font-bold text-navy shrink-0">
-                {userInitial}
-              </span>
-              <div className="hidden lg:block text-left text-xs min-w-0">
-                <p className="font-semibold text-navy truncate max-w-[120px]">
-                  {user.full_name || "Administrator"}
-                </p>
-                <p className="text-ink/50 text-[10px]">Administrator</p>
-              </div>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                title="Sign out of admin workspace"
-                className="text-ink/50 hover:text-red-600 p-1.5 rounded-lg hover:bg-ice transition-colors ml-1"
-              >
-                <LogOut size={15} />
-              </button>
+            <div className="flex items-center pl-2 border-l border-navy/10">
+              <UserProfileMenu
+                user={user}
+                onSignOut={handleSignOut}
+                avatarClassName="bg-ice border border-navy/15 text-navy font-bold"
+                historyHref="/admin"
+              />
             </div>
           </div>
         </div>

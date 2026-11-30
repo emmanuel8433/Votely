@@ -14,6 +14,7 @@ import {
   LogOut,
   User,
 } from "lucide-react";
+import { UserProfileMenu } from "./user-profile-menu";
 
 export function Navbar() {
   const router = useRouter();
@@ -45,7 +46,6 @@ export function Navbar() {
   };
 
   const displayName = currentUser.full_name || (currentUser.email ? currentUser.email.split("@")[0] : "");
-  const userInitial = displayName ? displayName.charAt(0).toUpperCase() : "U";
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy/10 bg-white/95 backdrop-blur-md">
@@ -98,15 +98,6 @@ export function Navbar() {
         <div className="hidden sm:flex items-center gap-3">
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-100 font-bold text-teal-600 shrink-0">
-                  {userInitial}
-                </span>
-                <span className="font-semibold text-navy max-w-[120px] truncate">
-                  {displayName}
-                </span>
-              </div>
-
               {isAdmin ? (
                 <Link
                   href="/admin"
@@ -125,15 +116,11 @@ export function Navbar() {
                 </Link>
               )}
 
-              <button
-                type="button"
-                onClick={handleSignOut}
-                title="Sign out"
-                className="text-ink/60 hover:text-red-600 p-1.5 rounded-lg hover:bg-ice transition-colors flex items-center gap-1 text-xs"
-              >
-                <LogOut size={14} />
-                <span className="hidden lg:inline">Sign out</span>
-              </button>
+              <UserProfileMenu
+                user={currentUser}
+                onSignOut={handleSignOut}
+                historyHref={isAdmin ? "/admin" : "/vote#history"}
+              />
             </div>
           ) : (
             <div className="flex items-center gap-2">

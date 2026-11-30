@@ -4,7 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { store } from "@/lib/store";
-import { ShieldCheck, Vote, LayoutDashboard, LogOut } from "lucide-react";
+import { ShieldCheck, Vote } from "lucide-react";
+import { UserProfileMenu } from "@/components/navigation/user-profile-menu";
 
 export default function VoterLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -44,8 +45,6 @@ export default function VoterLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const displayName = user.full_name || (user.email ? user.email.split("@")[0] : "Voter");
-  const userInitial = displayName ? displayName.charAt(0).toUpperCase() : "V";
 
   return (
     <div className="min-h-screen bg-ice flex flex-col text-ink">
@@ -59,31 +58,11 @@ export default function VoterLayout({ children }: { children: React.ReactNode })
             Votely<span className="text-teal">.</span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-100 font-bold text-teal-600 shrink-0">
-                {userInitial}
-              </span>
-              <div className="hidden sm:block text-left min-w-0">
-                <p className="font-semibold text-navy leading-none truncate max-w-[140px]">
-                  {displayName}
-                </p>
-                {user.email && (
-                  <p className="text-[10px] text-ink/50 mt-0.5 truncate max-w-[140px]">{user.email}</p>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign out"
-              className="text-ink/60 hover:text-red-600 p-1.5 rounded-lg hover:bg-ice transition-colors flex items-center gap-1 text-xs"
-            >
-              <LogOut size={14} />
-              <span className="hidden md:inline">Sign out</span>
-            </button>
-          </div>
+          <UserProfileMenu
+            user={user}
+            onSignOut={handleSignOut}
+            historyHref="/vote#history"
+          />
         </div>
       </header>
 

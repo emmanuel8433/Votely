@@ -187,11 +187,18 @@ export default function VoterDashboardPage() {
             )}
           </div>
 
-          {/* Scheduled & Past Elections */}
-          {(scheduledElections.length > 0 || pastElections.length > 0) && (
-            <div className="pt-6 border-t border-navy/10 space-y-4">
-              <h2 className="font-display text-lg font-bold text-navy">Other Elections</h2>
+          {/* Scheduled & Past Elections / Voting History */}
+          <div id="history" className="pt-6 border-t border-navy/10 space-y-4 scroll-mt-20">
+            <h2 className="font-display text-lg font-bold text-navy flex items-center gap-2">
+              <Clock size={18} className="text-navy/70" />
+              <span>Voting History & Other Elections</span>
+            </h2>
 
+            {scheduledElections.length === 0 && pastElections.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center border border-navy/10 text-xs text-ink/60">
+                You have no past voting history yet. Completed elections and your verified ballot receipts will appear here.
+              </div>
+            ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {scheduledElections.map((el) => (
                   <div
@@ -240,8 +247,8 @@ export default function VoterDashboardPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>
