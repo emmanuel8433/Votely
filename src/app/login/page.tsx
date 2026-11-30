@@ -319,14 +319,6 @@ function LoginContent() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              labelRight={
-                <Link
-                  href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                  className="text-xs font-semibold text-teal-600 hover:text-teal hover:underline transition-colors"
-                >
-                  Forgot password?
-                </Link>
-              }
             />
 
             <Button
@@ -345,22 +337,33 @@ function LoginContent() {
             </Button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-navy/10 text-center text-xs text-ink/70">
-            {role === "voter" ? (
-              <>
-                Don&apos;t have a voter account yet?{" "}
-                <Link href="/register/voter" className="font-semibold text-teal-600 hover:text-teal">
-                  Sign up as a voter
-                </Link>
-              </>
-            ) : (
-              <>
-                Don&apos;t have an organisation registered yet?{" "}
-                <Link href="/register" className="font-semibold text-teal-600 hover:text-teal">
-                  Register now
-                </Link>
-              </>
-            )}
+          <div className="mt-6 pt-5 border-t border-navy/10 text-center text-xs text-ink/70 space-y-2.5">
+            <div>
+              {role === "voter" ? (
+                <>
+                  Don&apos;t have a voter account yet?{" "}
+                  <Link href="/register/voter" className="font-semibold text-teal-600 hover:text-teal">
+                    Sign up as a voter
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Don&apos;t have an organisation registered yet?{" "}
+                  <Link href="/register" className="font-semibold text-teal-600 hover:text-teal">
+                    Register now
+                  </Link>
+                </>
+              )}
+            </div>
+
+            <div>
+              <Link
+                href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+                className="font-medium text-teal-600 hover:text-teal hover:underline transition-colors"
+              >
+                Forgot password?
+              </Link>
+            </div>
           </div>
         </>
       )}
