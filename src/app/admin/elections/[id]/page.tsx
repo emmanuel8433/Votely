@@ -86,6 +86,7 @@ export default function ElectionDetailPage() {
   const [voterEmail, setVoterEmail] = useState("");
   const [voterName, setVoterName] = useState("");
   const [voterSearch, setVoterSearch] = useState("");
+  const [deletingVoterId, setDeletingVoterId] = useState<string | null>(null);
 
   const refreshData = useCallback(async () => {
     try {
@@ -200,6 +201,26 @@ export default function ElectionDetailPage() {
       await refreshData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to add voter");
+    }
+  };
+
+  // Handle Delete Voter
+  const handleDeleteVoter = async (voter: EligibleVoter) => {
+    if (voter.voted) {
+      setError("Cannot remove a voter who has already cast a ballot.");
+      return;
+    }
+    if (!confirm(`Remove ${voter.email} from the eligible voter roster?`)) return;
+    setDeletingVoterId(voter.id);
+    setError(null);
+    try {
+      await store.deleteVoter(electionId, voter.id);
+      setFeedback(`Removed ${voter.email} from roster`);
+      await refreshData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to remove voter");
+    } finally {
+      setDeletingVoterId(null);
     }
   };
 
@@ -634,12 +655,13 @@ export default function ElectionDetailPage() {
                     <th className="px-5 py-3.5">Full Name</th>
                     <th className="px-5 py-3.5">Ballot Status</th>
                     <th className="px-5 py-3.5">Activity Time</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-navy/5">
                   {filteredVoters.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-5 py-8 text-center text-ink/60">
+                      <td colSpan={5} className="px-5 py-8 text-center text-ink/60">
                         {voters.length === 0
                           ? "No eligible voters enrolled yet. Add a voter or import via CSV."
                           : "No voters match your search query."}
@@ -668,6 +690,22 @@ export default function ElectionDetailPage() {
                                 minute: "2-digit",
                               })
                             : "—"}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteVoter(voter)}
+                            disabled={voter.voted || deletingVoterId === voter.id}
+                            title={
+                              voter.voted
+                                ? "Cannot remove a voter who has already cast a ballot"
+                                : "Remove voter from roster"
+                            }
+                            aria-label={`Remove ${voter.email} from roster`}
+                            className="inline-flex items-center justify-center rounded-lg p-1.5 text-ink/40 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-ink/40 disabled:hover:bg-transparent"
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         </td>
                       </tr>
                     ))

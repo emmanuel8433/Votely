@@ -199,3 +199,97 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const rateLimit = checkRateLimit(req, { limit: 30, windowMs: 60000, keyPrefix: "voters" });
+    if (!rateLimit.success) {
+      return rateLimitExceededResponse(rateLimit);
+    }
+
+    const electionId = params.id;
+    const { searchParams } = new URL(req.url);
+    const voterId = searchParams.get("voterId");
+
+    if (!voterId) {
+      return NextResponse.json({ error: "voterId query parameter is required" }, { status: 400 });
+    }
+
+    const admin = supabaseAdmin();
+    if (!admin || !isValidUUID(electionId) || !isValidUUID(voterId)) {
+      return NextResponse.json({ success: true });
+    }
+
+    // 1. Fetch election org_id
+    const { data: election, error: elErr } = await admin
+      .from("elections")
+      .select("org_id")
+      .eq("id", electionId)
+      .single();
+
+    if (elErr || !election) {
+      return NextResponse.json({ error: "Election not found" }, { status: 404 });
+    }
+
+    // 2. Strict authorization: Caller must be org_admin of this election's organization
+    const { user, error: adminErr } = await verifyOrgAdmin(req, election.org_id);
+    if (!user || adminErr) {
+      return NextResponse.json(
+        { error: adminErr || "Forbidden: Only organisation administrators can remove voters." },
+        { status: 403 }
+      );
+    }
+
+    // 3. Verify voter belongs to this election
+    const { data: existingVoter, error: voterErr } = await admin
+      .from("eligible_voters")
+      .select("id")
+      .eq("id", voterId)
+      .eq("election_id", electionId)
+      .maybeSingle();
+
+    if (voterErr) {
+      return NextResponse.json({ error: voterErr.message }, { status: 500 });
+    }
+    if (!existingVoter) {
+      return NextResponse.json({ error: "Voter not found on this election roster" }, { status: 404 });
+    }
+
+    // 4. Prevent deleting voters who have already cast a ballot (preserves participation & turnout integrity)
+    const { data: participated, error: partErr } = await admin
+      .from("participation")
+      .select("voter_id")
+      .eq("election_id", electionId)
+      .eq("voter_id", voterId)
+      .maybeSingle();
+
+    if (partErr) {
+      return NextResponse.json({ error: partErr.message }, { status: 500 });
+    }
+    if (participated) {
+      return NextResponse.json(
+        { error: "Cannot remove a voter who has already cast a ballot." },
+        { status: 409 }
+      );
+    }
+
+    // 5. Delete voter from roster
+    const { error: delErr } = await admin
+      .from("eligible_voters")
+      .delete()
+      .eq("id", voterId)
+      .eq("election_id", electionId);
+
+    if (delErr) {
+      return NextResponse.json({ error: delErr.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true }, { headers: rateLimit.headers });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal Server Error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

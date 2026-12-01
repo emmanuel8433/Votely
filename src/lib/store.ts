@@ -937,6 +937,36 @@ class DataStore {
     return { added, skipped };
   }
 
+  async deleteVoter(electionId: string, voterId: string): Promise<void> {
+    if (isValidUUID(electionId) && isValidUUID(voterId)) {
+      const res = await fetch(`/api/elections/${electionId}/voters?voterId=${encodeURIComponent(voterId)}`, {
+        method: "DELETE",
+        headers: await this.getAuthHeaders(),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || "Failed to remove voter");
+      }
+    } else {
+      const localVoter = (this.voters[electionId] || []).find((v) => v.id === voterId);
+      if (localVoter?.voted) {
+        throw new Error("Cannot remove a voter who has already cast a ballot.");
+      }
+    }
+
+    if (this.voters[electionId]) {
+      const prevLen = this.voters[electionId].length;
+      this.voters[electionId] = this.voters[electionId].filter((v) => v.id !== voterId);
+      if (this.voters[electionId].length < prevLen) {
+        const el = this.elections.find((e) => e.id === electionId);
+        if (el && el.eligible_voters_count) {
+          el.eligible_voters_count = Math.max(0, el.eligible_voters_count - 1);
+        }
+      }
+      this.saveToStorage();
+    }
+  }
+
   async castBallot(
     electionId: string,
     voterEmail: string,
