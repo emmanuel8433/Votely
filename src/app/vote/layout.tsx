@@ -71,7 +71,7 @@ export default function VoterLayout({ children }: { children: React.ReactNode })
         {children}
       </main>
 
-      <footer className="border-t border-navy/10 bg-white py-6 text-center text-xs text-ink/60">
+      <footer className="border-t border-navy/10 bg-white py-6 text-center text-xs text-ink-muted">
         <div className="flex items-center justify-center gap-1.5 px-4">
           <ShieldCheck size={14} className="text-teal-600 shrink-0" />
           <span className="break-words">

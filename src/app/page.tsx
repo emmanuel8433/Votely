@@ -3,71 +3,84 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/navigation/navbar";
-import {
-  ShieldCheck,
-  Users,
-  BarChart3,
-  Vote,
-  ClipboardList,
-  Eye,
-  ArrowRight,
-  CheckCircle2,
-  Lock,
-} from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 
-const features = [
+const capabilities = [
   {
-    i: ClipboardList,
-    t: "Build elections in minutes",
-    d: "Configure multiple positions, candidate manifestos, and voting windows with automatic open and close.",
+    title: "Build elections in minutes",
+    description:
+      "Configure multiple positions, candidate manifestos, and voting windows with automatic open and close.",
   },
   {
-    i: Users,
-    t: "Enforce voter eligibility",
-    d: "Enroll voters individually or import rosters via CSV. Each verified email is guaranteed one ballot.",
+    title: "Enforce voter eligibility",
+    description:
+      "Enroll voters individually or import rosters via CSV. Each verified email is guaranteed one ballot.",
   },
   {
-    i: Eye,
-    t: "Guaranteed ballot secrecy",
-    d: "Participation and ballot choices live in disconnected database tables. Admins see turnout, never voter choices.",
+    title: "Guaranteed ballot secrecy",
+    description:
+      "Participation and ballot choices live in disconnected database tables. Admins see turnout, never voter choices.",
   },
   {
-    i: Vote,
-    t: "Duplicate ballot rejection",
-    d: "Database-level constraints instantly reject multiple submissions and votes outside the election window.",
+    title: "Duplicate ballot rejection",
+    description:
+      "Database-level constraints instantly reject multiple submissions and votes outside the election window.",
   },
   {
-    i: BarChart3,
-    t: "Certified, instant results",
-    d: "Real-time turnout tracking, vote distributions, winner determination, and tie handling ready to publish.",
+    title: "Certified, instant results",
+    description:
+      "Real-time turnout tracking, vote distributions, winner determination, and tie handling ready to publish.",
   },
   {
-    i: ShieldCheck,
-    t: "Strict tenant isolation",
-    d: "Row-level security ensures each organisation's voters, candidates, and ballots remain strictly confidential.",
+    title: "Strict tenant isolation",
+    description:
+      "Row-level security ensures each organisation's voters, candidates, and ballots remain strictly confidential.",
+  },
+];
+
+const steps = [
+  {
+    title: "Register your organisation",
+    description:
+      "Create an isolated tenant workspace and configure administrators and governance defaults.",
+  },
+  {
+    title: "Add positions and candidates",
+    description:
+      "Specify offices, register candidates with photos and manifestos, and set voting dates.",
+  },
+  {
+    title: "Enroll voters and open the ballot",
+    description:
+      "Import your eligible voter roster via CSV so verified voters can cast confidential ballots.",
+  },
+  {
+    title: "Audit turnout and publish results",
+    description:
+      "Review participation metrics, verify zero duplicate ballots, and publish certified tallies.",
+  },
+];
+
+const previewCandidates = [
+  {
+    name: "Amara Okafor",
+    initial: "A",
+    manifesto: "24/7 campus library access & student emergency welfare fund",
+  },
+  {
+    name: "Tunde Bello",
+    initial: "T",
+    manifesto: "Subsidized transit passes & student sustainability grants",
+  },
+  {
+    name: "Grace Eze",
+    initial: "G",
+    manifesto: "Affordable dining plans & STEM mentorship network",
   },
 ];
 
 export default function Home() {
   const [selectedCandidate, setSelectedCandidate] = useState<string>("Amara Okafor");
-
-  const previewCandidates = [
-    {
-      name: "Amara Okafor",
-      initial: "A",
-      manifesto: "24/7 campus library access & student emergency welfare fund",
-    },
-    {
-      name: "Tunde Bello",
-      initial: "T",
-      manifesto: "Subsidized transit passes & student sustainability grants",
-    },
-    {
-      name: "Grace Eze",
-      initial: "G",
-      manifesto: "Affordable dining plans & STEM mentorship network",
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-white text-ink flex flex-col">
@@ -76,103 +89,103 @@ export default function Home() {
       <main className="flex-1">
         {/* Hero Section */}
         <section className="bg-navy text-white overflow-hidden w-full">
-          <div className="mx-auto grid max-w-7xl items-center gap-8 sm:gap-10 lg:gap-12 px-4 py-10 sm:px-6 sm:py-16 md:grid-cols-2 md:py-24">
-            <div className="space-y-4 sm:space-y-6 w-full min-w-0">
-              <span className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-navy-700 px-3 py-1 sm:px-3.5 text-xs font-semibold text-teal-100 border border-teal/20 max-w-full">
-                <ShieldCheck size={14} className="text-teal shrink-0" />
-                <span className="truncate">Next-Generation Voting Platform</span>
-              </span>
-
-              <h1 className="font-display text-2xl xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-[1.15] tracking-tight break-words">
+          <div className="mx-auto grid max-w-7xl items-center gap-10 lg:gap-14 px-4 py-14 sm:px-6 sm:py-20 md:grid-cols-2 md:py-28">
+            <div className="space-y-6 w-full min-w-0">
+              <h1 className="reveal-up font-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-[0.98] tracking-[-0.03em] break-words">
                 Modern elections. Trusted results.
               </h1>
 
-              <p className="max-w-lg text-xs sm:text-base md:text-lg text-white/80 leading-relaxed break-words">
+              <p className="reveal-up reveal-delay-1 max-w-lg text-base sm:text-lg text-white/90 leading-relaxed break-words">
                 Votely gives universities, associations, and organisations a secure, transparent, and
                 verifiable way to run online elections and publish certified outcomes.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 pt-2 w-full">
+              <div className="reveal-up reveal-delay-2 flex flex-col sm:flex-row gap-3 pt-2 w-full">
                 <Link
                   href="/register"
-                  className="rounded-xl bg-amber px-5 sm:px-6 py-3.5 font-bold text-navy hover:brightness-95 transition-all shadow-sm flex items-center justify-center gap-2 w-full sm:w-auto text-sm sm:text-base text-center"
+                  className="rounded-full bg-amber px-7 py-3.5 font-bold text-navy hover:brightness-95 transition-colors flex items-center justify-center gap-2 w-full sm:w-auto text-base text-center"
                 >
                   <span>Register organisation</span>
-                  <ArrowRight size={16} className="shrink-0" />
+                  <ArrowRight size={17} className="shrink-0" />
                 </Link>
                 <Link
                   href="/vote"
-                  className="rounded-xl border border-white/20 px-5 sm:px-6 py-3.5 font-semibold text-white hover:bg-white/10 transition-colors text-center w-full sm:w-auto text-sm sm:text-base"
+                  className="rounded-full border border-white/25 px-7 py-3.5 font-semibold text-white hover:bg-white/10 transition-colors text-center w-full sm:w-auto text-base"
                 >
                   Explore Voter Experience
                 </Link>
               </div>
             </div>
 
-            {/* Interactive Ballot Card Preview */}
-            <div className="rounded-3xl bg-white p-4 sm:p-7 text-ink shadow-xl sm:shadow-2xl border border-white/10 w-full min-w-0 max-w-full" aria-label="Sample ballot">
-              <div className="flex items-center justify-between pb-3 border-b border-navy/10 gap-2">
+            {/* Interactive Ballot UI Fragment */}
+            <div
+              data-ui="true"
+              className="reveal-up reveal-delay-3 rounded-3xl bg-white p-5 sm:p-7 text-ink w-full min-w-0 max-w-full"
+              aria-label="Sample interactive ballot"
+            >
+              <div className="flex items-center justify-between pb-3.5 border-b border-navy/10 gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-display text-base sm:text-xl font-bold text-navy truncate">
+                  <p className="font-display text-lg sm:text-xl font-bold text-navy truncate">
                     Student Union Election 2027
                   </p>
-                  <p className="text-[11px] sm:text-xs text-ink/60 truncate">Position: President • Click to select</p>
+                  <p className="text-xs text-ink-muted truncate">
+                    Position: President • Select one candidate
+                  </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-teal-100 text-teal-600 px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-xs font-bold">
+                <span className="shrink-0 rounded-full bg-teal-100 text-teal-600 px-3 py-1 text-xs font-bold">
                   Active Demo
                 </span>
               </div>
 
-              <div className="mt-3.5 sm:mt-4 space-y-2.5">
+              <div className="mt-4 space-y-2.5" role="radiogroup" aria-label="Presidential candidates">
                 {previewCandidates.map((cand) => {
                   const isSelected = selectedCandidate === cand.name;
                   return (
-                    <div
+                    <button
                       key={cand.name}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
                       onClick={() => setSelectedCandidate(cand.name)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedCandidate(cand.name);
-                        }
-                      }}
-                      className={`flex items-start gap-2.5 sm:gap-3 rounded-2xl border-2 p-2.5 sm:p-3.5 transition-all cursor-pointer ${isSelected
-                          ? "border-teal bg-teal-100/30 shadow-xs"
-                          : "border-ice bg-white hover:bg-ice/50 hover:border-navy/15"
-                        }`}
+                      className={`w-full text-left flex items-start gap-3 rounded-2xl border-2 p-3.5 transition-colors ${
+                        isSelected
+                          ? "border-teal bg-teal-100/35"
+                          : "border-ice bg-white hover:bg-ice/60 hover:border-navy/15"
+                      }`}
                     >
                       <span
-                        className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-xs sm:text-sm font-bold transition-colors ${isSelected ? "bg-teal text-white" : "bg-ice text-navy"
-                          }`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                          isSelected ? "bg-teal-600 text-white" : "bg-ice text-navy"
+                        }`}
                       >
                         {cand.initial}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-navy text-xs sm:text-sm truncate">{cand.name}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-navy text-sm truncate">{cand.name}</span>
                           {isSelected && (
-                            <span className="text-[10px] sm:text-[11px] font-bold text-teal-600 shrink-0">Selected</span>
+                            <span className="text-xs font-bold text-teal-600 shrink-0">
+                              Selected
+                            </span>
                           )}
                         </div>
-                        <p className="text-[11px] sm:text-xs text-ink/70 mt-0.5 leading-snug break-words">
+                        <p className="text-xs text-ink-muted mt-0.5 leading-snug break-words">
                           {cand.manifesto}
                         </p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
 
-              <div className="mt-3.5 sm:mt-4 pt-3.5 border-t border-navy/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
-                <span className="text-[11px] sm:text-xs text-ink/60 flex items-center gap-1.5 justify-center sm:justify-start">
-                  <Lock size={13} className="text-teal-600 shrink-0" />
-                  <span>Choices are 100% private & sealed</span>
+              <div className="mt-4 pt-3.5 border-t border-navy/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <span className="text-xs text-ink-muted flex items-center gap-1.5 justify-center sm:justify-start">
+                  <Lock size={14} className="text-teal-600 shrink-0" />
+                  <span>Choices are 100% private &amp; sealed</span>
                 </span>
                 <Link
                   href="/vote"
-                  className="rounded-xl bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-800 transition-colors w-full sm:w-auto text-center"
+                  className="rounded-full bg-navy px-5 py-2.5 text-xs font-bold text-white hover:bg-navy-800 transition-colors w-full sm:w-auto text-center"
                 >
                   Cast Real Ballot <ArrowRight size={13} className="inline ml-1" />
                 </Link>
@@ -181,104 +194,75 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Features Grid */}
-        <section id="features" className="bg-ice py-16 sm:py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <div className="max-w-2xl">
-              <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-navy">
-                Designed for ballot integrity
+        {/* Capabilities — Editorial Asymmetric Layout */}
+        <section id="features" className="bg-ice py-24 sm:py-32">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 grid gap-12 lg:grid-cols-12 lg:gap-16 items-start">
+            <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+              <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-navy leading-[1.02] tracking-[-0.02em]">
+                Built for ballot integrity.
               </h2>
-              <p className="mt-2 text-ink/70 text-sm sm:text-base">
+              <p className="text-base sm:text-lg text-ink leading-relaxed max-w-md">
                 Everything required to run trustworthy elections without operational complexity.
               </p>
             </div>
 
-            <div className="mt-10 sm:mt-12 grid gap-5 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map(({ i: Icon, t, d }) => (
-                <div
-                  key={t}
-                  className="rounded-3xl bg-white p-6 sm:p-7 shadow-2xs border border-navy/10 hover:border-navy/20 transition-all space-y-3"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-100 text-teal-600">
-                    <Icon size={22} />
-                  </span>
-                  <h3 className="text-base sm:text-lg font-bold text-navy">{t}</h3>
-                  <p className="text-xs sm:text-sm leading-relaxed text-ink/75">{d}</p>
+            <div className="lg:col-span-7 grid gap-x-10 gap-y-12 sm:grid-cols-2">
+              {capabilities.map((item) => (
+                <div key={item.title} className="space-y-2.5">
+                  <h3 className="font-display text-xl font-bold text-navy leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-base leading-relaxed text-ink">{item.description}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* How It Works */}
-        <section id="how" className="py-16 sm:py-20 bg-white">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold text-navy text-center">
-              How Votely works
-            </h2>
-            <p className="mt-2 text-ink/70 text-center text-xs sm:text-sm max-w-lg mx-auto">
-              Four deliberate steps from registration to certified outcome.
-            </p>
-
-            <div className="mt-10 sm:mt-12 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-              {[
-                {
-                  step: "01",
-                  title: "Register and set up your organisation",
-                  desc: "Create an isolated tenant workspace. Configure administrators and governance defaults.",
-                },
-                {
-                  step: "02",
-                  title: "Build the election and add candidates",
-                  desc: "Specify offices, register candidates with photos and manifestos, and define voting dates.",
-                },
-                {
-                  step: "03",
-                  title: "Enroll voters and open the ballot",
-                  desc: "Import your eligible voter roster via CSV. Voters authenticate and cast confidential votes.",
-                },
-                {
-                  step: "04",
-                  title: "Audit turnout and publish results",
-                  desc: "Review participation metrics, verify zero duplicate ballots, and publish certified tallies.",
-                },
-              ].map((s) => (
-                <div
-                  key={s.step}
-                  className="flex gap-4 p-5 sm:p-6 rounded-3xl border border-navy/10 bg-ice/40"
-                >
-                  <span className="font-display text-2xl font-bold text-teal-600 shrink-0">
-                    {s.step}
-                  </span>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-navy text-sm sm:text-base">{s.title}</h3>
-                    <p className="mt-1.5 text-xs text-ink/70 leading-relaxed">{s.desc}</p>
-                  </div>
-                </div>
-              ))}
+        {/* How It Works — Ordered Sequence */}
+        <section id="how" className="py-24 sm:py-32 bg-white">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-14">
+            <div className="max-w-2xl space-y-3">
+              <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-navy leading-[1.02] tracking-[-0.02em]">
+                How Votely works.
+              </h2>
+              <p className="text-base sm:text-lg text-ink leading-relaxed">
+                Four deliberate steps from registration to certified outcome.
+              </p>
             </div>
+
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 list-none p-0 m-0">
+              {steps.map((step) => (
+                <li key={step.title} className="bg-ice rounded-2xl p-6 sm:p-7 space-y-3">
+                  <h3 className="font-display text-xl font-bold text-navy leading-snug">
+                    {step.title}
+                  </h3>
+                  <p className="text-base text-ink leading-relaxed">{step.description}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        {/* Ready to start CTA */}
-        <section className="bg-navy py-12 sm:py-20 text-white overflow-hidden w-full">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-5 sm:space-y-6">
-            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold break-words">
+        {/* Ready to Start CTA */}
+        <section className="bg-navy py-24 sm:py-32 text-white overflow-hidden w-full">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-6">
+            <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.02] tracking-[-0.02em] break-words">
               Ready to modernize your elections?
             </h2>
-            <p className="max-w-xl mx-auto text-xs sm:text-base text-white/80 leading-relaxed break-words">
+            <p className="max-w-xl mx-auto text-base sm:text-lg text-white/90 leading-relaxed break-words">
               Start building your first election now. Free setup, no credit card required.
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2 w-full">
               <Link
                 href="/register"
-                className="rounded-xl bg-amber px-6 py-3.5 font-bold text-navy hover:brightness-95 transition-all shadow-sm text-center w-full sm:w-auto text-sm sm:text-base"
+                className="rounded-full bg-amber px-7 py-3.5 font-bold text-navy hover:brightness-95 transition-colors text-center w-full sm:w-auto text-base"
               >
                 Get Started with Votely
               </Link>
               <Link
                 href="/login"
-                className="rounded-xl border border-white/20 px-6 py-3.5 font-semibold text-white hover:bg-white/10 transition-colors text-center w-full sm:w-auto text-sm sm:text-base"
+                className="rounded-full border border-white/25 px-7 py-3.5 font-semibold text-white hover:bg-white/10 transition-colors text-center w-full sm:w-auto text-base"
               >
                 Sign In
               </Link>
@@ -287,8 +271,15 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="border-t border-navy/10 bg-white py-8 text-center text-xs text-ink/60">
-        Votely Secure Voting System
+      <footer className="bg-white py-12 sm:py-16 px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6">
+          <p className="font-display text-4xl sm:text-5xl font-bold text-navy tracking-tight">
+            Votely<span className="text-teal">.</span>
+          </p>
+          <p className="text-sm text-ink-muted">
+            Secure, verifiable online elections for organisations and universities.
+          </p>
+        </div>
       </footer>
     </div>
   );

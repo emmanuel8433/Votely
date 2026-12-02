@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-ground: #FFFFFF;
+  --color-surface: #EEF4F8;
+  --color-navy: #0B2545;
+  --color-navy-800: #13315C;
+  --color-navy-700: #1D4577;
+  --color-teal: #13A89E;
+  --color-teal-600: #0B7069;
+  --color-teal-100: #D5F2EF;
+  --color-amber: #F2B134;
+  --color-ink: #1B2A3A;
+  --color-ink-muted: #4A5A6A;
+  --focus-ring: #13A89E;
+  --space-section: clamp(5rem, 9vw, 9rem);
+}
+
 html,
 body {
   overflow-x: hidden;
@@ -9,10 +25,56 @@ body {
 }
 
 body {
-  @apply bg-white text-ink font-sans antialiased;
+  background-color: var(--color-ground);
+  color: var(--color-ink);
+  @apply font-sans antialiased;
 }
 
 :focus-visible {
-  outline: 3px solid #13A89E;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-up {
+  animation: enter-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-delay-1 {
+  animation-delay: 80ms;
+}
+
+.reveal-delay-2 {
+  animation-delay: 160ms;
+}
+
+.reveal-delay-3 {
+  animation-delay: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-up {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

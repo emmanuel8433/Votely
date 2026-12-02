@@ -106,28 +106,28 @@ export default function AdminDashboardPage() {
 
       {/* Metrics Banner */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10 shadow-2xs">
-          <p className="text-[11px] sm:text-xs font-semibold text-ink/60 uppercase tracking-wider">Total Elections</p>
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10">
+          <p className="text-xs font-semibold text-ink-muted">Total Elections</p>
           <p className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-navy">{totalElections}</p>
-          <p className="mt-1 text-[11px] text-ink/50">{activeCount} currently active</p>
+          <p className="mt-1 text-xs text-ink-muted">{activeCount} currently active</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10 shadow-2xs">
-          <p className="text-[11px] sm:text-xs font-semibold text-ink/60 uppercase tracking-wider">Active Elections</p>
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10">
+          <p className="text-xs font-semibold text-ink-muted">Active Elections</p>
           <p className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-teal-600">{activeCount}</p>
-          <p className="mt-1 text-[11px] text-ink/50">Accepting verified ballots</p>
+          <p className="mt-1 text-xs text-ink-muted">Accepting verified ballots</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10 shadow-2xs">
-          <p className="text-[11px] sm:text-xs font-semibold text-ink/60 uppercase tracking-wider">Ballots Cast</p>
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10">
+          <p className="text-xs font-semibold text-ink-muted">Ballots Cast</p>
           <p className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-navy">{totalBallots.toLocaleString()}</p>
-          <p className="mt-1 text-[11px] text-ink/50">Across all completed & active</p>
+          <p className="mt-1 text-xs text-ink-muted">Across all completed &amp; active</p>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10 shadow-2xs">
-          <p className="text-[11px] sm:text-xs font-semibold text-ink/60 uppercase tracking-wider">Enrolled Voters</p>
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-navy/10">
+          <p className="text-xs font-semibold text-ink-muted">Enrolled Voters</p>
           <p className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold text-navy">{totalVoters.toLocaleString()}</p>
-          <p className="mt-1 text-[11px] text-ink/50">Verified on tenant rosters</p>
+          <p className="mt-1 text-xs text-ink-muted">Verified on tenant rosters</p>
         </div>
       </div>
 

@@ -48,7 +48,7 @@ export function Navbar() {
   const displayName = currentUser.full_name || (currentUser.email ? currentUser.email.split("@")[0] : "");
 
   return (
-    <header className="sticky top-0 z-40 border-b border-navy/10 bg-white/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-navy/10 bg-white">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-6 sm:gap-8">
           <Link
@@ -87,7 +87,7 @@ export function Navbar() {
               <Link href="/#features" className="transition-colors hover:text-navy">
                 Features
               </Link>
-              <Link href="/login?role=voter" className="transition-colors hover:text-teal font-medium">
+              <Link href="/login?role=voter" className="transition-colors hover:text-teal-600 font-medium">
                 Voter Access
               </Link>
             </div>
@@ -163,7 +163,7 @@ export function Navbar() {
               <>
                 <div className="px-3 py-2 rounded-xl bg-ice text-xs text-navy flex items-center justify-between">
                   <span className="font-semibold truncate">{displayName}</span>
-                  <span className="text-[10px] uppercase font-bold text-ink/50 bg-white px-2 py-0.5 rounded-md border border-navy/10">
+                  <span className="text-[10px] uppercase font-bold text-ink-muted bg-white px-2 py-0.5 rounded-md border border-navy/10">
                     {isAdmin ? "Admin" : "Voter"}
                   </span>
                 </div>

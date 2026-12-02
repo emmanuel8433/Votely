@@ -23,13 +23,13 @@ export function Input({ label, labelRight, error, hint, id, className = "", ...p
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 transition-colors focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30 disabled:bg-gray-50 disabled:text-gray-500 ${
-          error ? "border-red-500 focus:border-red-500 focus:ring-red-200" : "border-navy/15"
+        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30 disabled:bg-gray-50 disabled:text-ink-muted ${
+          error ? "border-red-500 focus:border-red-500 focus:ring-red-200" : "border-navy/20"
         } ${className}`}
         {...props}
       />
       {hint && !error && (
-        <p id={`${inputId}-hint`} className="text-xs text-ink/60">
+        <p id={`${inputId}-hint`} className="text-xs text-ink-muted">
           {hint}
         </p>
       )}
@@ -61,13 +61,13 @@ export function Textarea({ label, error, hint, id, className = "", ...props }: T
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 transition-colors focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30 disabled:bg-gray-50 ${
-          error ? "border-red-500 focus:border-red-500 focus:ring-red-200" : "border-navy/15"
+        className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 transition-colors focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/30 disabled:bg-gray-50 ${
+          error ? "border-red-500 focus:border-red-500 focus:ring-red-200" : "border-navy/20"
         } ${className}`}
         {...props}
       />
       {hint && !error && (
-        <p id={`${inputId}-hint`} className="text-xs text-ink/60">
+        <p id={`${inputId}-hint`} className="text-xs text-ink-muted">
           {hint}
         </p>
       )}

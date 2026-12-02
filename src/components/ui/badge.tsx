@@ -41,7 +41,7 @@ export function StatusBadge({ status, children, className = "" }: BadgeProps) {
       label = label || "Invited";
       break;
     case "winner":
-      style = "bg-teal text-white font-semibold border-teal";
+      style = "bg-teal-600 text-white font-semibold border-teal-600";
       label = label || "Winner";
       break;
     case "tie":

@@ -16,16 +16,16 @@ export function Button({
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99]";
+    "inline-flex items-center justify-center font-semibold rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99]";
 
   const sizes = {
-    sm: "px-3 py-1.5 text-xs gap-1.5",
-    md: "px-4 py-2.5 text-sm gap-2",
-    lg: "px-6 py-3.5 text-base gap-2.5",
+    sm: "px-3.5 py-1.5 text-xs gap-1.5",
+    md: "px-5 py-2.5 text-sm gap-2",
+    lg: "px-7 py-3.5 text-base gap-2.5",
   };
 
   const variants = {
-    primary: "bg-navy text-white hover:bg-navy-800 active:bg-navy-700 shadow-sm",
+    primary: "bg-navy text-white hover:bg-navy-800 active:bg-navy-700",
     secondary: "bg-teal-100 text-teal-600 hover:bg-teal-100/80 active:bg-teal/20",
     outline: "border border-navy/20 bg-white text-navy hover:bg-ice active:bg-ice/80",
     danger: "bg-red-600 text-white hover:bg-red-700 active:bg-red-800",

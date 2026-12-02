@@ -1,3 +1,30 @@
-module.exports={content:["./src/**/*.{ts,tsx}"],theme:{extend:{
-colors:{navy:{DEFAULT:"#0B2545",800:"#13315C",700:"#1D4577"},teal:{DEFAULT:"#13A89E",600:"#0E8A82",100:"#D5F2EF"},ice:"#EEF4F8",amber:"#F2B134",ink:"#1B2A3A"},
-fontFamily:{display:["var(--font-display)","serif"],sans:["var(--font-sans)","system-ui","sans-serif"]}}},plugins:[]}
+module.exports = {
+  content: ["./src/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        navy: {
+          DEFAULT: "var(--color-navy)",
+          800: "var(--color-navy-800)",
+          700: "var(--color-navy-700)",
+        },
+        teal: {
+          DEFAULT: "var(--color-teal)",
+          600: "var(--color-teal-600)",
+          100: "var(--color-teal-100)",
+        },
+        ice: "var(--color-surface)",
+        amber: "var(--color-amber)",
+        ink: {
+          DEFAULT: "var(--color-ink)",
+          muted: "var(--color-ink-muted)",
+        },
+      },
+      fontFamily: {
+        display: ["var(--font-display)", "serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+      },
+    },
+  },
+  plugins: [],
+};
