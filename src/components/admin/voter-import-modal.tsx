@@ -5,7 +5,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Alert } from "@/components/ui/notification";
-import { isValidEmail } from "@/lib/security/validation";
+import { parseVoterCSV } from "@/lib/voters/parse-csv";
 import { Upload, Download, FileSpreadsheet } from "lucide-react";
 
 interface VoterImportModalProps {
@@ -33,28 +33,6 @@ export function VoterImportModal({ isOpen, onClose, onImport }: VoterImportModal
     document.body.removeChild(link);
   };
 
-  const parseCSV = (text: string) => {
-    const lines = text.trim().split(/\r?\n/);
-    if (lines.length === 0) return [];
-
-    const voters: { email: string; full_name?: string }[] = [];
-    const startIndex = lines[0].toLowerCase().includes("email") ? 1 : 0;
-
-    for (let i = startIndex; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      const parts = line.split(",").map((p) => p.trim().replace(/^["']|["']$/g, ""));
-      const candidateEmail = parts[0]?.toLowerCase().trim();
-      if (candidateEmail && isValidEmail(candidateEmail)) {
-        voters.push({
-          email: candidateEmail,
-          full_name: parts[1] || undefined,
-        });
-      }
-    }
-    return voters;
-  };
-
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -70,7 +48,7 @@ export function VoterImportModal({ isOpen, onClose, onImport }: VoterImportModal
     setError(null);
     setResult(null);
 
-    const parsed = parseCSV(csvText);
+    const parsed = parseVoterCSV(csvText);
     if (parsed.length === 0) {
       setError("No valid emails found. Please provide at least one valid email address.");
       return;
@@ -116,7 +94,7 @@ export function VoterImportModal({ isOpen, onClose, onImport }: VoterImportModal
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-navy/10 bg-ice p-3 text-xs">
           <div className="flex items-center gap-2 text-ink">
             <FileSpreadsheet size={16} className="text-teal-600" />
-            <span>Format: <code>email, full_name</code> (comma-separated)</span>
+            <span>Supports <code>email</code> and <code>full_name</code> in any order (Google Forms <code>Timestamp</code> columns are ignored)</span>
           </div>
           <button
             type="button"
@@ -143,7 +121,7 @@ export function VoterImportModal({ isOpen, onClose, onImport }: VoterImportModal
           placeholder="email,full_name&#10;amara@apex.edu,Amara Okafor&#10;tunde@apex.edu,Tunde Bello"
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
-          hint="One voter per line: email, followed by optional full name"
+          hint="One voter per line: email and optional full name in any column order (Timestamp columns are ignored)"
         />
 
         <div className="flex justify-end gap-3 pt-3 border-t border-navy/10">

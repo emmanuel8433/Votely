@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Navbar } from "@/components/navigation/navbar";
 import { ArrowRight, Lock } from "lucide-react";
@@ -81,6 +81,31 @@ const previewCandidates = [
 
 export default function Home() {
   const [selectedCandidate, setSelectedCandidate] = useState<string>("Amara Okafor");
+
+  useEffect(() => {
+    const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (targets.length === 0) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      targets.forEach((el) => el.classList.add("is-visible"));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div className="min-h-screen bg-white text-ink flex flex-col">
@@ -197,7 +222,7 @@ export default function Home() {
         {/* Capabilities — Editorial Asymmetric Layout */}
         <section id="features" className="bg-ice py-24 sm:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 grid gap-12 lg:grid-cols-12 lg:gap-16 items-start">
-            <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+            <div data-reveal className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
               <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-navy leading-[1.02] tracking-[-0.02em]">
                 Built for ballot integrity.
               </h2>
@@ -206,9 +231,14 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="lg:col-span-7 grid gap-x-10 gap-y-12 sm:grid-cols-2">
-              {capabilities.map((item) => (
-                <div key={item.title} className="space-y-2.5">
+            <div className="lg:col-span-7 grid gap-6 sm:grid-cols-2">
+              {capabilities.map((item, idx) => (
+                <div
+                  key={item.title}
+                  data-reveal
+                  style={{ animationDelay: `${(idx % 4) * 70}ms` }}
+                  className="bg-white rounded-2xl p-6 sm:p-7 space-y-3"
+                >
                   <h3 className="font-display text-xl font-bold text-navy leading-snug">
                     {item.title}
                   </h3>
@@ -219,10 +249,10 @@ export default function Home() {
           </div>
         </section>
 
-        {/* How It Works — Ordered Sequence */}
+        {/* How It Works — Horizontal Editorial Rows */}
         <section id="how" className="py-24 sm:py-32 bg-white">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-14">
-            <div className="max-w-2xl space-y-3">
+            <div data-reveal className="max-w-2xl space-y-3">
               <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-navy leading-[1.02] tracking-[-0.02em]">
                 How Votely works.
               </h2>
@@ -231,13 +261,22 @@ export default function Home() {
               </p>
             </div>
 
-            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 list-none p-0 m-0">
-              {steps.map((step) => (
-                <li key={step.title} className="bg-ice rounded-2xl p-6 sm:p-7 space-y-3">
-                  <h3 className="font-display text-xl font-bold text-navy leading-snug">
+            <ol className="space-y-4 list-none p-0 m-0">
+              {steps.map((step, i) => (
+                <li
+                  key={step.title}
+                  data-reveal
+                  style={{ animationDelay: `${i * 70}ms` }}
+                  className={`grid gap-4 md:grid-cols-12 items-baseline rounded-2xl px-6 py-7 sm:px-8 ${
+                    i % 2 === 0 ? "bg-ice" : "bg-white"
+                  }`}
+                >
+                  <h3 className="md:col-span-5 font-display text-xl sm:text-2xl font-bold text-navy leading-snug">
                     {step.title}
                   </h3>
-                  <p className="text-base text-ink leading-relaxed">{step.description}</p>
+                  <p className="md:col-span-7 text-base sm:text-lg text-ink leading-relaxed">
+                    {step.description}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -246,7 +285,7 @@ export default function Home() {
 
         {/* Ready to Start CTA */}
         <section className="bg-navy py-24 sm:py-32 text-white overflow-hidden w-full">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-6">
+          <div data-reveal className="mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-6">
             <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.02] tracking-[-0.02em] break-words">
               Ready to modernize your elections?
             </h2>
