@@ -37,6 +37,7 @@ export interface EligibleVoter {
   user_id?: string;
   email: string;
   full_name?: string;
+  is_blocked?: boolean;
   voted?: boolean;
   voted_at?: string;
 }

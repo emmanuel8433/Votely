@@ -967,6 +967,101 @@ class DataStore {
     }
   }
 
+  async deleteVoters(
+    electionId: string,
+    voterIds: string[]
+  ): Promise<{ deleted: number; skipped: number }> {
+    const uniqueIds = Array.from(new Set(voterIds));
+    if (uniqueIds.length === 0) {
+      return { deleted: 0, skipped: 0 };
+    }
+
+    let deleted = 0;
+    let skipped = 0;
+
+    if (isValidUUID(electionId) && uniqueIds.some(isValidUUID)) {
+      const res = await fetch(`/api/elections/${electionId}/voters`, {
+        method: "DELETE",
+        headers: await this.getAuthHeaders(),
+        body: JSON.stringify({ voterIds: uniqueIds }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || "Failed to remove selected voters");
+      }
+      const body = await res.json().catch(() => ({}));
+      deleted = typeof body.deleted === "number" ? body.deleted : uniqueIds.length;
+      skipped = typeof body.skipped === "number" ? body.skipped : 0;
+    } else {
+      const list = this.voters[electionId] || [];
+      const idSet = new Set(uniqueIds);
+      const removableIds = new Set(
+        list.filter((v) => idSet.has(v.id) && !v.voted).map((v) => v.id)
+      );
+      deleted = removableIds.size;
+      skipped = uniqueIds.length - deleted;
+      if (deleted === 0) {
+        throw new Error("Cannot remove selected voters because they have already cast ballots.");
+      }
+    }
+
+    if (this.voters[electionId]) {
+      const idSet = new Set(uniqueIds);
+      const prevLen = this.voters[electionId].length;
+      this.voters[electionId] = this.voters[electionId].filter(
+        (v) => !idSet.has(v.id) || v.voted
+      );
+      const removedCount = prevLen - this.voters[electionId].length;
+      if (removedCount > 0) {
+        const el = this.elections.find((e) => e.id === electionId);
+        if (el && el.eligible_voters_count) {
+          el.eligible_voters_count = Math.max(0, el.eligible_voters_count - removedCount);
+        }
+      }
+      this.saveToStorage();
+    }
+
+    return { deleted, skipped };
+  }
+
+  async setVotersBlocked(
+    electionId: string,
+    voterIds: string[],
+    isBlocked: boolean
+  ): Promise<{ updated: number }> {
+    const uniqueIds = Array.from(new Set(voterIds));
+    if (uniqueIds.length === 0) {
+      return { updated: 0 };
+    }
+
+    let updated = uniqueIds.length;
+    if (isValidUUID(electionId) && uniqueIds.some(isValidUUID)) {
+      const res = await fetch(`/api/elections/${electionId}/voters`, {
+        method: "PATCH",
+        headers: await this.getAuthHeaders(),
+        body: JSON.stringify({ voterIds: uniqueIds, is_blocked: isBlocked }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || "Failed to update voter access");
+      }
+      const body = await res.json().catch(() => ({}));
+      if (typeof body.updated === "number") {
+        updated = body.updated;
+      }
+    }
+
+    if (this.voters[electionId]) {
+      const idSet = new Set(uniqueIds);
+      this.voters[electionId] = this.voters[electionId].map((v) =>
+        idSet.has(v.id) ? { ...v, is_blocked: isBlocked } : v
+      );
+      this.saveToStorage();
+    }
+
+    return { updated };
+  }
+
   async castBallot(
     electionId: string,
     voterEmail: string,
@@ -1006,6 +1101,11 @@ class DataStore {
     const voters = await this.getVoters(electionId);
     const voter = voters.find((v) => v.email.toLowerCase() === voterEmail.toLowerCase());
     if (!voter) throw new Error("This email is not on the eligible voter roster for this election");
+    if (voter.is_blocked) {
+      throw new Error(
+        "Your voting access for this election has been temporarily blocked by the election administrator."
+      );
+    }
     if (voter.voted) throw new Error("Ballot rejected: You have already cast a ballot in this election");
 
     const positions = await this.getPositions(electionId);

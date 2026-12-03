@@ -18,6 +18,7 @@ import {
   Clock,
   Vote,
   Send,
+  Ban,
 } from "lucide-react";
 
 export default function BallotCastingPage() {
@@ -32,6 +33,7 @@ export default function BallotCastingPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasVoted, setHasVoted] = useState(false);
   const [isEligible, setIsEligible] = useState<boolean | null>(null); // null = not yet checked
+  const [isBlocked, setIsBlocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
@@ -63,6 +65,8 @@ export default function BallotCastingPage() {
           setIsEligible(true);
           if (currentVoter.voted) {
             setHasVoted(true);
+          } else if (currentVoter.is_blocked) {
+            setIsBlocked(true);
           }
         }
       } catch (err: unknown) {
@@ -196,6 +200,30 @@ export default function BallotCastingPage() {
           Your email address (<strong>{currentUser.email}</strong>) is not on the eligible voter
           roster for this election. If you believe this is an error, please contact the election
           administrator.
+        </p>
+        <div className="pt-4">
+          <Link href="/vote">
+            <Button variant="outline" size="md">
+              Back to My Elections
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Temporarily blocked from voting
+  if (isBlocked) {
+    return (
+      <div className="max-w-xl mx-auto bg-white rounded-3xl p-6 sm:p-10 border border-navy/10 shadow-xl text-center space-y-4">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+          <Ban size={32} />
+        </div>
+        <h2 className="font-display text-2xl font-bold text-navy">Voting Access Temporarily Blocked</h2>
+        <p className="text-sm text-ink/70 leading-relaxed">
+          Your voting access for <strong>{election?.title}</strong> (<strong>{currentUser.email}</strong>)
+          has been temporarily suspended by the election administrator. Please contact your organisation
+          administrator if you believe this is an error.
         </p>
         <div className="pt-4">
           <Link href="/vote">

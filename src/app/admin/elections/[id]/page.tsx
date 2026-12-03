@@ -34,6 +34,7 @@ import {
   Copy,
   Check,
   Clock,
+  Ban,
 } from "lucide-react";
 
 export default function ElectionDetailPage() {
@@ -82,11 +83,15 @@ export default function ElectionDetailPage() {
     }
   };
 
-  // Single voter add form state
+  // Single voter add form & bulk selection state
   const [voterEmail, setVoterEmail] = useState("");
   const [voterName, setVoterName] = useState("");
   const [voterSearch, setVoterSearch] = useState("");
   const [deletingVoterId, setDeletingVoterId] = useState<string | null>(null);
+  const [blockingVoterId, setBlockingVoterId] = useState<string | null>(null);
+  const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+  const [isBulkBlocking, setIsBulkBlocking] = useState(false);
 
   const refreshData = useCallback(async () => {
     try {
@@ -215,12 +220,98 @@ export default function ElectionDetailPage() {
     setError(null);
     try {
       await store.deleteVoter(electionId, voter.id);
+      setSelectedVoterIds((prev) => prev.filter((id) => id !== voter.id));
       setFeedback(`Removed ${voter.email} from roster`);
       await refreshData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to remove voter");
     } finally {
       setDeletingVoterId(null);
+    }
+  };
+
+  // Handle Bulk Delete Voters
+  const handleBulkDeleteVoters = async () => {
+    if (selectedVoterIds.length === 0) return;
+    if (
+      !confirm(
+        `Remove ${selectedVoterIds.length} selected ${
+          selectedVoterIds.length === 1 ? "voter" : "voters"
+        } from the eligible voter roster?`
+      )
+    ) {
+      return;
+    }
+    setIsBulkDeleting(true);
+    setError(null);
+    try {
+      const { deleted, skipped } = await store.deleteVoters(electionId, selectedVoterIds);
+      setSelectedVoterIds([]);
+      setFeedback(
+        skipped > 0
+          ? `Removed ${deleted} voter(s) from roster (${skipped} skipped)`
+          : `Removed ${deleted} ${deleted === 1 ? "voter" : "voters"} from roster`
+      );
+      await refreshData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to remove selected voters");
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
+
+  const toggleVoterSelection = (voterId: string) => {
+    setSelectedVoterIds((prev) =>
+      prev.includes(voterId) ? prev.filter((id) => id !== voterId) : [...prev, voterId]
+    );
+  };
+
+  // Handle Toggle Single Voter Block
+  const handleToggleVoterBlocked = async (voter: EligibleVoter) => {
+    if (voter.voted) {
+      setError("Cannot block a voter who has already cast a ballot.");
+      return;
+    }
+    const nextBlocked = !voter.is_blocked;
+    setBlockingVoterId(voter.id);
+    setError(null);
+    try {
+      await store.setVotersBlocked(electionId, [voter.id], nextBlocked);
+      setFeedback(
+        nextBlocked
+          ? `Temporarily blocked ${voter.email} from voting`
+          : `Restored voting access for ${voter.email}`
+      );
+      await refreshData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update voter access");
+    } finally {
+      setBlockingVoterId(null);
+    }
+  };
+
+  // Handle Bulk Block / Unblock Voters
+  const handleBulkSetBlocked = async (isBlocked: boolean) => {
+    const targetIds = voters
+      .filter((v) => selectedVoterIds.includes(v.id) && !v.voted && Boolean(v.is_blocked) !== isBlocked)
+      .map((v) => v.id);
+    if (targetIds.length === 0) return;
+
+    setIsBulkBlocking(true);
+    setError(null);
+    try {
+      const { updated } = await store.setVotersBlocked(electionId, targetIds, isBlocked);
+      setSelectedVoterIds([]);
+      setFeedback(
+        isBlocked
+          ? `Temporarily blocked ${updated} ${updated === 1 ? "voter" : "voters"} from voting`
+          : `Restored voting access for ${updated} ${updated === 1 ? "voter" : "voters"}`
+      );
+      await refreshData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update selected voters");
+    } finally {
+      setIsBulkBlocking(false);
     }
   };
 
@@ -294,6 +385,26 @@ export default function ElectionDetailPage() {
       v.email.toLowerCase().includes(voterSearch.toLowerCase()) ||
       (v.full_name && v.full_name.toLowerCase().includes(voterSearch.toLowerCase()))
   );
+
+  const selectableFilteredVoters = filteredVoters.filter((v) => !v.voted);
+  const allSelectableSelected =
+    selectableFilteredVoters.length > 0 &&
+    selectableFilteredVoters.every((v) => selectedVoterIds.includes(v.id));
+
+  const selectedVoters = voters.filter((v) => selectedVoterIds.includes(v.id) && !v.voted);
+  const unblockedSelectedCount = selectedVoters.filter((v) => !v.is_blocked).length;
+  const blockedSelectedCount = selectedVoters.filter((v) => v.is_blocked).length;
+  const isBulkBusy = isBulkDeleting || isBulkBlocking;
+
+  const handleToggleSelectAll = () => {
+    const selectableIds = selectableFilteredVoters.map((v) => v.id);
+    if (allSelectableSelected) {
+      const selectableSet = new Set(selectableIds);
+      setSelectedVoterIds((prev) => prev.filter((id) => !selectableSet.has(id)));
+    } else {
+      setSelectedVoterIds((prev) => Array.from(new Set([...prev, ...selectableIds])));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -645,12 +756,84 @@ export default function ElectionDetailPage() {
             )}
           </div>
 
+          {/* Bulk Selection Action Bar */}
+          {selectedVoterIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-navy/5 border border-navy/15 px-4 py-3 text-xs">
+              <div className="flex items-center gap-3">
+                <span className="font-bold text-navy">
+                  {selectedVoterIds.length} {selectedVoterIds.length === 1 ? "voter" : "voters"} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVoterIds([])}
+                  disabled={isBulkBusy}
+                  className="font-semibold text-ink/60 hover:text-navy transition-colors disabled:opacity-50"
+                >
+                  Clear selection
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {unblockedSelectedCount > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleBulkSetBlocked(true)}
+                    disabled={isBulkBusy}
+                    className="border-amber-300 text-amber-700 hover:bg-amber-50"
+                  >
+                    <Ban size={14} />
+                    {isBulkBlocking ? "Updating..." : `Block (${unblockedSelectedCount})`}
+                  </Button>
+                )}
+                {blockedSelectedCount > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleBulkSetBlocked(false)}
+                    disabled={isBulkBusy}
+                    className="border-teal/30 text-teal-700 hover:bg-teal-50"
+                  >
+                    <ShieldCheck size={14} />
+                    {isBulkBlocking ? "Updating..." : `Unblock (${blockedSelectedCount})`}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleBulkDeleteVoters}
+                  disabled={isBulkBusy}
+                  className="bg-red-600 hover:bg-red-700 text-white border-transparent"
+                >
+                  <Trash2 size={14} />
+                  {isBulkDeleting ? "Removing..." : `Delete (${selectedVoterIds.length})`}
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Voters Table */}
           <div className="bg-white rounded-3xl border border-navy/10 overflow-hidden shadow-2xs">
             <div className="overflow-x-auto">
-              <table className="min-w-[520px] w-full text-left text-xs text-ink">
+              <table className="min-w-[560px] w-full text-left text-xs text-ink">
                 <thead className="bg-ice border-b border-navy/10 text-navy uppercase text-[10px] tracking-wider font-bold">
                   <tr>
+                    <th className="pl-5 pr-2 py-3.5 w-10">
+                      <input
+                        type="checkbox"
+                        checked={allSelectableSelected}
+                        onChange={handleToggleSelectAll}
+                        disabled={selectableFilteredVoters.length === 0}
+                        aria-label="Select all removable voters"
+                        title={
+                          selectableFilteredVoters.length === 0
+                            ? "No removable voters in current view"
+                            : "Select all removable voters"
+                        }
+                        className="h-4 w-4 rounded border-navy/30 text-navy focus:ring-navy/30 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      />
+                    </th>
                     <th className="px-5 py-3.5">Voter Email</th>
                     <th className="px-5 py-3.5">Full Name</th>
                     <th className="px-5 py-3.5">Ballot Status</th>
@@ -661,54 +844,115 @@ export default function ElectionDetailPage() {
                 <tbody className="divide-y divide-navy/5">
                   {filteredVoters.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-5 py-8 text-center text-ink/60">
+                      <td colSpan={6} className="px-5 py-8 text-center text-ink/60">
                         {voters.length === 0
                           ? "No eligible voters enrolled yet. Add a voter or import via CSV."
                           : "No voters match your search query."}
                       </td>
                     </tr>
                   ) : (
-                    filteredVoters.map((voter) => (
-                      <tr key={voter.id} className="hover:bg-ice/40 transition-colors">
-                        <td className="px-5 py-3.5 font-semibold text-navy break-all">{voter.email}</td>
-                        <td className="px-5 py-3.5 text-ink/75 break-words">{voter.full_name || "—"}</td>
-                        <td className="px-5 py-3.5">
-                          {voter.voted ? (
-                            <span className="inline-flex items-center gap-1 text-teal-600 font-semibold bg-teal-100 px-2 py-0.5 rounded-full whitespace-nowrap">
-                              <CheckCircle2 size={12} /> Ballot Cast
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-ink/60 bg-ice px-2 py-0.5 rounded-full whitespace-nowrap">
-                              Eligible (Pending)
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-ink/50 whitespace-nowrap">
-                          {voter.voted_at
-                            ? new Date(voter.voted_at).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })
-                            : "—"}
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteVoter(voter)}
-                            disabled={voter.voted || deletingVoterId === voter.id}
-                            title={
-                              voter.voted
-                                ? "Cannot remove a voter who has already cast a ballot"
-                                : "Remove voter from roster"
-                            }
-                            aria-label={`Remove ${voter.email} from roster`}
-                            className="inline-flex items-center justify-center rounded-lg p-1.5 text-ink/40 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-ink/40 disabled:hover:bg-transparent"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                    filteredVoters.map((voter) => {
+                      const isSelected = selectedVoterIds.includes(voter.id);
+                      return (
+                        <tr
+                          key={voter.id}
+                          className={`transition-colors ${isSelected ? "bg-navy/[0.04]" : "hover:bg-ice/40"}`}
+                        >
+                          <td className="pl-5 pr-2 py-3.5">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleVoterSelection(voter.id)}
+                              disabled={voter.voted || isBulkBusy}
+                              aria-label={`Select ${voter.email}`}
+                              title={
+                                voter.voted
+                                  ? "Cannot select a voter who has already cast a ballot"
+                                  : `Select ${voter.email}`
+                              }
+                              className="h-4 w-4 rounded border-navy/30 text-navy focus:ring-navy/30 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                            />
+                          </td>
+                          <td className="px-5 py-3.5 font-semibold text-navy break-all">{voter.email}</td>
+                          <td className="px-5 py-3.5 text-ink/75 break-words">{voter.full_name || "—"}</td>
+                          <td className="px-5 py-3.5">
+                            {voter.voted ? (
+                              <span className="inline-flex items-center gap-1 text-teal-600 font-semibold bg-teal-100 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                <CheckCircle2 size={12} /> Ballot Cast
+                              </span>
+                            ) : voter.is_blocked ? (
+                              <span className="inline-flex items-center gap-1 text-red-700 font-semibold bg-red-50 border border-red-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+                                <Ban size={12} /> Blocked
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-ink/60 bg-ice px-2 py-0.5 rounded-full whitespace-nowrap">
+                                Eligible (Pending)
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-ink/50 whitespace-nowrap">
+                            {voter.voted_at
+                              ? new Date(voter.voted_at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "—"}
+                          </td>
+                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleVoterBlocked(voter)}
+                                disabled={
+                                  voter.voted ||
+                                  blockingVoterId === voter.id ||
+                                  deletingVoterId === voter.id ||
+                                  isBulkBusy
+                                }
+                                title={
+                                  voter.voted
+                                    ? "Cannot block a voter who has already cast a ballot"
+                                    : voter.is_blocked
+                                    ? "Unblock voter (restore voting access)"
+                                    : "Temporarily block voter from voting"
+                                }
+                                aria-label={
+                                  voter.is_blocked
+                                    ? `Unblock ${voter.email}`
+                                    : `Block ${voter.email}`
+                                }
+                                className={`inline-flex items-center justify-center rounded-lg p-1.5 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent ${
+                                  voter.is_blocked
+                                    ? "text-teal-600 hover:text-teal-700 hover:bg-teal-50 disabled:hover:text-teal-600"
+                                    : "text-ink/40 hover:text-amber-600 hover:bg-amber-50 disabled:hover:text-ink/40"
+                                }`}
+                              >
+                                {voter.is_blocked ? <ShieldCheck size={15} /> : <Ban size={15} />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteVoter(voter)}
+                                disabled={
+                                  voter.voted ||
+                                  deletingVoterId === voter.id ||
+                                  blockingVoterId === voter.id ||
+                                  isBulkBusy
+                                }
+                                title={
+                                  voter.voted
+                                    ? "Cannot remove a voter who has already cast a ballot"
+                                    : "Remove voter from roster"
+                                }
+                                aria-label={`Remove ${voter.email} from roster`}
+                                className="inline-flex items-center justify-center rounded-lg p-1.5 text-ink/40 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-ink/40 disabled:hover:bg-transparent"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>

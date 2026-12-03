@@ -99,6 +99,13 @@ export async function POST(
       );
     }
 
+    if (voter.is_blocked) {
+      return NextResponse.json(
+        { error: "Your voting access for this election has been temporarily blocked by the election administrator." },
+        { status: 403 }
+      );
+    }
+
     // Link voter account if not already linked
     if (!voter.user_id && user.id) {
       await admin.from("eligible_voters").update({ user_id: user.id }).eq("id", voter.id);

@@ -214,13 +214,26 @@ export async function DELETE(
     const { searchParams } = new URL(req.url);
     const voterId = searchParams.get("voterId");
 
-    if (!voterId) {
-      return NextResponse.json({ error: "voterId query parameter is required" }, { status: 400 });
+    let voterIds: string[] = [];
+    if (voterId) {
+      voterIds = [voterId];
+    } else {
+      const body = await req.json().catch(() => null);
+      if (body && Array.isArray(body.voterIds)) {
+        voterIds = body.voterIds.filter((id: unknown): id is string => typeof id === "string" && id.length > 0);
+      }
+    }
+
+    if (voterIds.length === 0) {
+      return NextResponse.json(
+        { error: "voterId query parameter or non-empty voterIds array is required" },
+        { status: 400 }
+      );
     }
 
     const admin = supabaseAdmin();
-    if (!admin || !isValidUUID(electionId) || !isValidUUID(voterId)) {
-      return NextResponse.json({ success: true });
+    if (!admin || !isValidUUID(electionId) || !voterIds.some(isValidUUID)) {
+      return NextResponse.json({ success: true, deleted: voterIds.length, skipped: 0 });
     }
 
     // 1. Fetch election org_id
@@ -243,51 +256,157 @@ export async function DELETE(
       );
     }
 
-    // 3. Verify voter belongs to this election
-    const { data: existingVoter, error: voterErr } = await admin
+    const validIds = Array.from(new Set(voterIds.filter(isValidUUID)));
+
+    // 3. Verify voters belong to this election
+    const { data: existingVoters, error: voterErr } = await admin
       .from("eligible_voters")
       .select("id")
-      .eq("id", voterId)
       .eq("election_id", electionId)
-      .maybeSingle();
+      .in("id", validIds);
 
     if (voterErr) {
       return NextResponse.json({ error: voterErr.message }, { status: 500 });
     }
-    if (!existingVoter) {
-      return NextResponse.json({ error: "Voter not found on this election roster" }, { status: 404 });
+
+    const existingIds = (existingVoters || []).map((v) => v.id);
+    if (existingIds.length === 0) {
+      return NextResponse.json({ error: "No matching voters found on this election roster" }, { status: 404 });
     }
 
     // 4. Prevent deleting voters who have already cast a ballot (preserves participation & turnout integrity)
-    const { data: participated, error: partErr } = await admin
+    const { data: participatedList, error: partErr } = await admin
       .from("participation")
       .select("voter_id")
       .eq("election_id", electionId)
-      .eq("voter_id", voterId)
-      .maybeSingle();
+      .in("voter_id", existingIds);
 
     if (partErr) {
       return NextResponse.json({ error: partErr.message }, { status: 500 });
     }
-    if (participated) {
+
+    const votedSet = new Set((participatedList || []).map((p) => p.voter_id));
+    const deletableIds = existingIds.filter((id) => !votedSet.has(id));
+
+    if (deletableIds.length === 0) {
       return NextResponse.json(
-        { error: "Cannot remove a voter who has already cast a ballot." },
+        {
+          error:
+            existingIds.length === 1
+              ? "Cannot remove a voter who has already cast a ballot."
+              : "Cannot remove selected voters because they have already cast ballots.",
+        },
         { status: 409 }
       );
     }
 
-    // 5. Delete voter from roster
-    const { error: delErr } = await admin
+    // 5. Delete eligible voters from roster
+    const { data: deletedRows, error: delErr } = await admin
       .from("eligible_voters")
       .delete()
-      .eq("id", voterId)
-      .eq("election_id", electionId);
+      .eq("election_id", electionId)
+      .in("id", deletableIds)
+      .select("id");
 
     if (delErr) {
       return NextResponse.json({ error: delErr.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true }, { headers: rateLimit.headers });
+    const deleted = deletedRows?.length || 0;
+    const skipped = voterIds.length - deleted;
+
+    return NextResponse.json({ success: true, deleted, skipped }, { headers: rateLimit.headers });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Internal Server Error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const rateLimit = checkRateLimit(req, { limit: 30, windowMs: 60000, keyPrefix: "voters" });
+    if (!rateLimit.success) {
+      return rateLimitExceededResponse(rateLimit);
+    }
+
+    const electionId = params.id;
+    const body = await req.json().catch(() => null);
+
+    if (!body || typeof body.is_blocked !== "boolean") {
+      return NextResponse.json(
+        { error: "A boolean is_blocked field is required" },
+        { status: 400 }
+      );
+    }
+
+    const rawIds: string[] = Array.isArray(body.voterIds)
+      ? body.voterIds.filter((id: unknown): id is string => typeof id === "string" && id.length > 0)
+      : typeof body.voterId === "string" && body.voterId.length > 0
+      ? [body.voterId]
+      : [];
+
+    if (rawIds.length === 0) {
+      return NextResponse.json(
+        { error: "voterId or non-empty voterIds array is required" },
+        { status: 400 }
+      );
+    }
+
+    const isBlocked: boolean = body.is_blocked;
+    const admin = supabaseAdmin();
+    if (!admin || !isValidUUID(electionId) || !rawIds.some(isValidUUID)) {
+      return NextResponse.json({
+        success: true,
+        updated: rawIds.length,
+        is_blocked: isBlocked,
+      });
+    }
+
+    // 1. Fetch election org_id
+    const { data: election, error: elErr } = await admin
+      .from("elections")
+      .select("org_id")
+      .eq("id", electionId)
+      .single();
+
+    if (elErr || !election) {
+      return NextResponse.json({ error: "Election not found" }, { status: 404 });
+    }
+
+    // 2. Strict authorization: Caller must be org_admin of this election's organization
+    const { user, error: adminErr } = await verifyOrgAdmin(req, election.org_id);
+    if (!user || adminErr) {
+      return NextResponse.json(
+        { error: adminErr || "Forbidden: Only organisation administrators can update voter access." },
+        { status: 403 }
+      );
+    }
+
+    const validIds = Array.from(new Set(rawIds.filter(isValidUUID)));
+
+    // 3. Update is_blocked on matching voters in this election
+    const { data: updatedRows, error: updErr } = await admin
+      .from("eligible_voters")
+      .update({ is_blocked: isBlocked })
+      .eq("election_id", electionId)
+      .in("id", validIds)
+      .select("id");
+
+    if (updErr) {
+      return NextResponse.json({ error: updErr.message }, { status: 500 });
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        updated: updatedRows?.length || 0,
+        is_blocked: isBlocked,
+      },
+      { headers: rateLimit.headers }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal Server Error";
     return NextResponse.json({ error: message }, { status: 500 });
