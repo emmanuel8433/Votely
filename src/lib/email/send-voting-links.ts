@@ -18,7 +18,22 @@ export interface SendVotingLinksParams {
 export interface SendVotingLinksResult {
   sentIds: string[];
   failedIds: string[];
+  skippedIds: string[];
   errors: string[];
+}
+
+const PLACEHOLDER_DOMAINS = new Set([
+  "example.com",
+  "example.org",
+  "example.net",
+  "test.com",
+  "localhost",
+  "invalid",
+]);
+
+function isPlaceholderEmail(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase().trim() || "";
+  return PLACEHOLDER_DOMAINS.has(domain) || domain.endsWith(".example") || domain.endsWith(".invalid");
 }
 
 function escapeHtml(value: string): string {
@@ -162,11 +177,27 @@ export async function sendVotingLinks(
 
   const sentIds: string[] = [];
   const failedIds: string[] = [];
+  const skippedIds: string[] = [];
   const errors: string[] = [];
 
+  const deliverableRecipients: VoterInviteRecipient[] = [];
+  for (const recipient of params.recipients) {
+    if (isPlaceholderEmail(recipient.email)) {
+      skippedIds.push(recipient.id);
+    } else {
+      deliverableRecipients.push(recipient);
+    }
+  }
+
+  if (skippedIds.length > 0) {
+    errors.push(
+      `Skipped ${skippedIds.length} placeholder email(s) (e.g. @example.com) that Resend rejects.`
+    );
+  }
+
   const BATCH_SIZE = 100;
-  for (let i = 0; i < params.recipients.length; i += BATCH_SIZE) {
-    const batch = params.recipients.slice(i, i + BATCH_SIZE);
+  for (let i = 0; i < deliverableRecipients.length; i += BATCH_SIZE) {
+    const batch = deliverableRecipients.slice(i, i + BATCH_SIZE);
 
     const payload = batch.map((recipient) => ({
       from: fromAddress,
@@ -204,5 +235,5 @@ export async function sendVotingLinks(
     }
   }
 
-  return { sentIds, failedIds, errors };
+  return { sentIds, failedIds, skippedIds, errors };
 }

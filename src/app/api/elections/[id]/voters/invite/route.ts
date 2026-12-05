@@ -193,15 +193,17 @@ export async function POST(
       );
     }
 
-    if (result.sentIds.length === 0 && result.failedIds.length > 0) {
+    const totalSkipped = skipped + result.skippedIds.length;
+
+    if (result.sentIds.length === 0 && (result.failedIds.length > 0 || result.skippedIds.length > 0)) {
       return NextResponse.json(
         {
           error: result.errors[0] || "Failed to send voting link emails.",
           sent: 0,
-          skipped,
+          skipped: totalSkipped,
           failed: result.failedIds.length,
         },
-        { status: 502, headers: rateLimit.headers }
+        { status: result.failedIds.length > 0 ? 502 : 400, headers: rateLimit.headers }
       );
     }
 
@@ -209,7 +211,7 @@ export async function POST(
       {
         success: true,
         sent: result.sentIds.length,
-        skipped,
+        skipped: totalSkipped,
         failed: result.failedIds.length,
         errors: result.errors.length > 0 ? result.errors : undefined,
       },
