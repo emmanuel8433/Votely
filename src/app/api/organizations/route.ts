@@ -4,7 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth/server-auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const { orgName, orgType, userId, userEmail, fullName } = await req.json();
+    const { orgName, orgType, fullName } = await req.json();
 
     const admin = supabaseAdmin();
     if (!admin) {
@@ -14,27 +14,40 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 1. Authenticate or verify the user creating the organization
-    const { user } = await getAuthenticatedUser(req);
-    let effectiveUserId = user?.id || userId;
-
-    if (!effectiveUserId) {
-      return NextResponse.json({ error: "Authentication required to create an organisation." }, { status: 401 });
+    // 1. Strictly authenticate caller — never accept caller-supplied userId
+    const { user, error: authError } = await getAuthenticatedUser(req);
+    if (!user || authError) {
+      return NextResponse.json(
+        { error: authError || "Authentication required to create an organisation." },
+        { status: 401 }
+      );
     }
 
-    // If session wasn't found in cookies (e.g. initial sign-up flow), verify user exists in auth
-    if (!user) {
-      const { data: authUser, error: authUserErr } = await admin.auth.admin.getUserById(effectiveUserId);
-      if (authUserErr || !authUser?.user) {
-        return NextResponse.json({ error: "Invalid user account." }, { status: 401 });
-      }
+    // Prevent voters from self-promoting to org_admin
+    if (user.user_metadata?.role === "voter") {
+      return NextResponse.json(
+        { error: "Forbidden: Voter accounts cannot create organisations." },
+        { status: 403 }
+      );
     }
+
+    const cleanOrgName = typeof orgName === "string" ? orgName.trim() : "";
+    const cleanOrgType = typeof orgType === "string" && orgType.trim() ? orgType.trim() : "General";
+    if (!cleanOrgName || cleanOrgName.length > 150) {
+      return NextResponse.json({ error: "A valid organisation name is required." }, { status: 400 });
+    }
+
+    const effectiveUserId = user.id;
+    const resolvedName =
+      (typeof fullName === "string" && fullName.trim()) ||
+      user.user_metadata?.full_name ||
+      (user.email ? user.email.split("@")[0] : "Admin");
 
     // 2. Ensure user profile exists to satisfy foreign key in memberships
     await admin.from("profiles").upsert(
       {
         id: effectiveUserId,
-        full_name: fullName || (userEmail ? userEmail.split("@")[0] : "Admin"),
+        full_name: resolvedName,
         is_super_admin: false,
       },
       { onConflict: "id" }
@@ -43,7 +56,7 @@ export async function POST(req: NextRequest) {
     // 3. Create organization
     const { data: org, error: orgError } = await admin
       .from("organizations")
-      .insert({ name: orgName, type: orgType, status: "active" })
+      .insert({ name: cleanOrgName, type: cleanOrgType, status: "active" })
       .select()
       .single();
 

@@ -35,6 +35,8 @@ import {
   Check,
   Clock,
   Ban,
+  Mail,
+  Send,
 } from "lucide-react";
 
 export default function ElectionDetailPage() {
@@ -92,6 +94,11 @@ export default function ElectionDetailPage() {
   const [selectedVoterIds, setSelectedVoterIds] = useState<string[]>([]);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [isBulkBlocking, setIsBulkBlocking] = useState(false);
+
+  // Bulk email invite modal state
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [inviteMode, setInviteMode] = useState<"all" | "uninvited" | "unvoted" | "selected">("all");
+  const [isSendingInvites, setIsSendingInvites] = useState(false);
 
   const refreshData = useCallback(async () => {
     try {
@@ -339,6 +346,49 @@ export default function ElectionDetailPage() {
     }
   };
 
+  const handleOpenInviteModal = (preferredMode: "all" | "uninvited" | "unvoted" | "selected") => {
+    setInviteMode(preferredMode);
+    setIsInviteModalOpen(true);
+  };
+
+  const handleSendVoterInvites = async () => {
+    if (!election) return;
+    setIsSendingInvites(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const selectedUnblockedIds = voters
+        .filter((v) => selectedVoterIds.includes(v.id) && !v.is_blocked)
+        .map((v) => v.id);
+
+      const res = await store.sendVoterInvites(electionId, {
+        mode: inviteMode,
+        voterIds: inviteMode === "selected" ? selectedUnblockedIds : undefined,
+      });
+
+      setIsInviteModalOpen(false);
+      if (inviteMode === "selected") {
+        setSelectedVoterIds([]);
+      }
+
+      if (res.demo) {
+        setFeedback(
+          `Demo mode: simulated sending voting links to ${res.sent} voter${res.sent === 1 ? "" : "s"}.`
+        );
+      } else {
+        const parts = [`Sent voting link to ${res.sent} voter${res.sent === 1 ? "" : "s"}`];
+        if (res.skipped > 0) parts.push(`${res.skipped} skipped`);
+        if (res.failed > 0) parts.push(`${res.failed} failed`);
+        setFeedback(parts.join(" · "));
+      }
+      await refreshData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to send voting link emails");
+    } finally {
+      setIsSendingInvites(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-3xl p-12 text-center border border-navy/10">
@@ -394,7 +444,21 @@ export default function ElectionDetailPage() {
   const selectedVoters = voters.filter((v) => selectedVoterIds.includes(v.id) && !v.voted);
   const unblockedSelectedCount = selectedVoters.filter((v) => !v.is_blocked).length;
   const blockedSelectedCount = selectedVoters.filter((v) => v.is_blocked).length;
-  const isBulkBusy = isBulkDeleting || isBulkBlocking;
+  const isBulkBusy = isBulkDeleting || isBulkBlocking || isSendingInvites;
+
+  const unblockedVoters = voters.filter((v) => !v.is_blocked);
+  const uninvitedVotersCount = unblockedVoters.filter((v) => !v.last_invited_at).length;
+  const unvotedVotersCount = unblockedVoters.filter((v) => !v.voted).length;
+  const inviteRecipientCount =
+    inviteMode === "selected"
+      ? unblockedSelectedCount
+      : inviteMode === "uninvited"
+      ? uninvitedVotersCount
+      : inviteMode === "unvoted"
+      ? unvotedVotersCount
+      : unblockedVoters.length;
+  const isInviteBlockedByStatus =
+    election.status === "completed" || election.status === "cancelled";
 
   const handleToggleSelectAll = () => {
     const selectableIds = selectableFilteredVoters.map((v) => v.id);
@@ -703,9 +767,28 @@ export default function ElectionDetailPage() {
               </p>
             </div>
 
-            <Button size="sm" variant="secondary" onClick={() => setIsImportModalOpen(true)} className="self-start sm:self-auto">
-              <Upload size={14} /> Import CSV
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() =>
+                  handleOpenInviteModal(uninvitedVotersCount > 0 && uninvitedVotersCount < unblockedVoters.length ? "uninvited" : "all")
+                }
+                disabled={unblockedVoters.length === 0 || isInviteBlockedByStatus}
+                title={
+                  isInviteBlockedByStatus
+                    ? `Cannot send links for a ${election.status} election`
+                    : unblockedVoters.length === 0
+                    ? "Add at least one unblocked voter first"
+                    : "Email the voting link to eligible voters"
+                }
+              >
+                <Mail size={14} /> Send Voting Link
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setIsImportModalOpen(true)}>
+                <Upload size={14} /> Import CSV
+              </Button>
+            </div>
           </div>
 
           {/* Quick single voter add form */}
@@ -773,6 +856,18 @@ export default function ElectionDetailPage() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {unblockedSelectedCount > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => handleOpenInviteModal("selected")}
+                    disabled={isBulkBusy || isInviteBlockedByStatus}
+                  >
+                    <Mail size={14} />
+                    Send Link ({unblockedSelectedCount})
+                  </Button>
+                )}
                 {unblockedSelectedCount > 0 && (
                   <Button
                     type="button"
@@ -891,12 +986,23 @@ export default function ElectionDetailPage() {
                             )}
                           </td>
                           <td className="px-5 py-3.5 text-ink/50 whitespace-nowrap">
-                            {voter.voted_at
-                              ? new Date(voter.voted_at).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })
-                              : "—"}
+                            {voter.voted_at ? (
+                              new Date(voter.voted_at).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            ) : voter.last_invited_at ? (
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-700"
+                                title={`Last invited ${new Date(voter.last_invited_at).toLocaleString()}`}
+                              >
+                                <Mail size={11} />
+                                Invited
+                                {(voter.invite_count || 0) > 1 ? ` (${voter.invite_count}x)` : ""}
+                              </span>
+                            ) : (
+                              "—"
+                            )}
                           </td>
                           <td className="px-5 py-3.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1">
@@ -1117,6 +1223,128 @@ export default function ElectionDetailPage() {
           return res;
         }}
       />
+
+      {/* MODAL: SEND VOTING LINK EMAILS */}
+      <Modal
+        isOpen={isInviteModalOpen}
+        onClose={() => {
+          if (!isSendingInvites) setIsInviteModalOpen(false);
+        }}
+        title="Send Voting Link to Voters"
+        description="Email the secure election link to eligible, unblocked voters on your roster."
+        maxWidth="lg"
+      >
+        <div className="space-y-4">
+          {election.status === "draft" && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 flex items-start gap-2">
+              <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <span>
+                This election is still in <strong>Draft</strong> status. Voters will not be able to
+                cast a ballot until you switch the status to <strong>Active</strong>.
+              </span>
+            </div>
+          )}
+
+          {/* Audience Selector */}
+          <div className="space-y-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-navy/70">
+              Choose Recipients
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {[
+                {
+                  id: "all" as const,
+                  label: "All eligible voters",
+                  count: unblockedVoters.length,
+                },
+                {
+                  id: "uninvited" as const,
+                  label: "Uninvited voters only",
+                  count: uninvitedVotersCount,
+                },
+                {
+                  id: "unvoted" as const,
+                  label: "Haven't voted yet (reminder)",
+                  count: unvotedVotersCount,
+                },
+                ...(unblockedSelectedCount > 0
+                  ? [
+                      {
+                        id: "selected" as const,
+                        label: "Selected voters",
+                        count: unblockedSelectedCount,
+                      },
+                    ]
+                  : []),
+              ].map((opt) => {
+                const active = inviteMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setInviteMode(opt.id)}
+                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                      active
+                        ? "border-navy bg-navy/5 font-semibold text-navy"
+                        : "border-navy/15 text-ink/75 hover:bg-ice/60"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span className="ml-2 rounded-full bg-white border border-navy/10 px-2 py-0.5 text-[11px] font-bold text-navy">
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-ink/60">
+              Blocked voters are automatically excluded from all email dispatches.
+            </p>
+          </div>
+
+          {/* Email Preview */}
+          <div className="rounded-2xl border border-navy/10 bg-ice/60 p-4 space-y-2 text-xs">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-navy/60">
+              Email Preview
+            </div>
+            <div>
+              <span className="font-semibold text-navy">Subject:</span>{" "}
+              <span className="text-ink/80">You&apos;re invited to vote: {election.title}</span>
+            </div>
+            <div>
+              <span className="font-semibold text-navy">Voting Window:</span>{" "}
+              <span className="text-ink/80">
+                {startDate} — {endDate}
+              </span>
+            </div>
+            <div className="break-all">
+              <span className="font-semibold text-navy">Link:</span>{" "}
+              <span className="text-teal-700 font-mono text-[11px]">{getInviteLink()}</span>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-navy/10">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsInviteModalOpen(false)}
+              disabled={isSendingInvites}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSendVoterInvites}
+              disabled={isSendingInvites || inviteRecipientCount === 0}
+            >
+              <Send size={14} />
+              {isSendingInvites
+                ? "Sending..."
+                : `Send to ${inviteRecipientCount} Voter${inviteRecipientCount === 1 ? "" : "s"}`}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

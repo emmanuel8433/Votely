@@ -1062,6 +1062,60 @@ class DataStore {
     return { updated };
   }
 
+  async sendVoterInvites(
+    electionId: string,
+    options: {
+      mode: "all" | "uninvited" | "unvoted" | "selected";
+      voterIds?: string[];
+      origin?: string;
+    }
+  ): Promise<{ sent: number; skipped: number; failed: number; demo?: boolean; errors?: string[] }> {
+    if (isValidUUID(electionId)) {
+      const res = await fetch(`/api/elections/${electionId}/voters/invite`, {
+        method: "POST",
+        headers: await this.getAuthHeaders(),
+        body: JSON.stringify(options),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body.error || "Failed to send voting link emails");
+      }
+      await this.getVoters(electionId);
+      return {
+        sent: body.sent ?? 0,
+        skipped: body.skipped ?? 0,
+        failed: body.failed ?? 0,
+        demo: body.demo,
+        errors: body.errors,
+      };
+    }
+
+    // Demo / local fallback
+    const allVoters = this.voters[electionId] || [];
+    const selectedSet = new Set(options.voterIds || []);
+    const matched = allVoters.filter((v) => {
+      if (v.is_blocked) return false;
+      if (options.mode === "selected") return selectedSet.has(v.id);
+      if (options.mode === "uninvited") return !v.last_invited_at;
+      if (options.mode === "unvoted") return !v.voted;
+      return true;
+    });
+    const nowIso = new Date().toISOString();
+    const matchedIds = new Set(matched.map((m) => m.id));
+    this.voters[electionId] = allVoters.map((v) =>
+      matchedIds.has(v.id)
+        ? { ...v, last_invited_at: nowIso, invite_count: (v.invite_count || 0) + 1 }
+        : v
+    );
+    this.saveToStorage();
+    return {
+      sent: matched.length,
+      skipped: allVoters.length - matched.length,
+      failed: 0,
+      demo: true,
+    };
+  }
+
   async castBallot(
     electionId: string,
     voterEmail: string,

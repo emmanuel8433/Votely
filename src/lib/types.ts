@@ -38,6 +38,8 @@ export interface EligibleVoter {
   email: string;
   full_name?: string;
   is_blocked?: boolean;
+  last_invited_at?: string;
+  invite_count?: number;
   voted?: boolean;
   voted_at?: string;
 }

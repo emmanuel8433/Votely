@@ -10,25 +10,24 @@ export async function POST(req: NextRequest) {
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const { userId, email, fullName } = await req.json();
+    await req.json().catch(() => ({}));
 
     const admin = supabaseAdmin();
     if (!admin) {
-      return NextResponse.json({
-        success: true,
-        profile: { id: userId, email, full_name: fullName, role: "voter" },
-        organization: null,
-      });
+      return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
     }
 
-    // 1. Authenticate caller to prevent session impersonation
-    const { user: sessionUser } = await getAuthenticatedUser(req);
-    const effectiveUserId = sessionUser?.id || userId;
-    const effectiveEmail = sessionUser?.email || email;
-
-    if (!effectiveUserId) {
-      return NextResponse.json({ error: "No user specified" }, { status: 400 });
+    // 1. Strictly authenticate caller — never accept caller-supplied userId
+    const { user: sessionUser, error: authError } = await getAuthenticatedUser(req);
+    if (!sessionUser || authError) {
+      return NextResponse.json(
+        { error: authError || "Unauthorized: Valid session required." },
+        { status: 401 }
+      );
     }
+
+    const effectiveUserId = sessionUser.id;
+    const effectiveEmail = sessionUser.email;
 
     let profile = null;
     let organization = null;
@@ -37,7 +36,7 @@ export async function POST(req: NextRequest) {
     // 2. Fetch user metadata authoritatively from Supabase Auth (ignore any caller-supplied role)
     let authMetaRole: string | undefined = undefined;
     let authEmail = effectiveEmail;
-    let authName = fullName;
+    let authName = sessionUser.user_metadata?.full_name || sessionUser.user_metadata?.name;
     let isGoogleAuth = false;
 
     const { data: authUserData } = await admin.auth.admin.getUserById(effectiveUserId);
@@ -47,7 +46,6 @@ export async function POST(req: NextRequest) {
       authName =
         authUserData.user.user_metadata?.full_name ||
         authUserData.user.user_metadata?.name ||
-        fullName ||
         (authEmail ? authEmail.split("@")[0] : "User");
 
       const provider = authUserData.user.app_metadata?.provider;

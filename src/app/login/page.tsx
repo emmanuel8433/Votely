@@ -109,15 +109,14 @@ function LoginContent() {
           const resolvedName = data.user.user_metadata?.full_name ?? email.split("@")[0];
 
           // Determine authoritative role and organization from backend
+          const syncHeaders: Record<string, string> = { "Content-Type": "application/json" };
+          if (data.session?.access_token) {
+            syncHeaders.Authorization = `Bearer ${data.session.access_token}`;
+          }
           const syncRes = await fetch("/api/auth/sync", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              userId: data.user.id,
-              email: data.user.email ?? email,
-              fullName: resolvedName,
-              role: registeredRole,
-            }),
+            headers: syncHeaders,
+            body: JSON.stringify({}),
           });
 
           let syncedRole: "org_admin" | "voter" = registeredRole === "org_admin" ? "org_admin" : "voter";

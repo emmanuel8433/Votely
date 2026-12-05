@@ -48,6 +48,21 @@ export async function POST(
       );
     }
 
+    // 3. Verify the target position actually belongs to this election
+    const { data: posRow, error: posErr } = await admin
+      .from("positions")
+      .select("id")
+      .eq("id", position_id)
+      .eq("election_id", electionId)
+      .maybeSingle();
+
+    if (posErr || !posRow) {
+      return NextResponse.json(
+        { error: "Position not found in this election." },
+        { status: 404 }
+      );
+    }
+
     const { data: newCand, error } = await admin
       .from("candidates")
       .insert({
@@ -101,6 +116,21 @@ export async function DELETE(
       return NextResponse.json(
         { error: adminErr || "Forbidden: Only organisation administrators can delete candidates." },
         { status: 403 }
+      );
+    }
+
+    // 3. Verify the candidate belongs to a position within this election
+    const { data: candRow, error: candErr } = await admin
+      .from("candidates")
+      .select("id, positions!inner(election_id)")
+      .eq("id", candidateId)
+      .eq("positions.election_id", electionId)
+      .maybeSingle();
+
+    if (candErr || !candRow) {
+      return NextResponse.json(
+        { error: "Candidate not found in this election." },
+        { status: 404 }
       );
     }
 

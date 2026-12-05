@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { verifyOrgAdmin } from "@/lib/auth/server-auth";
+import { getAuthenticatedUser, verifyOrgAdmin } from "@/lib/auth/server-auth";
 
 function isValidUUID(val: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
@@ -25,6 +25,44 @@ export async function GET(
 
     if (elErr || !election) {
       return NextResponse.json({ error: "Election not found" }, { status: 404 });
+    }
+
+    // Authorization Gate: Unless results are publicly published, caller must be an org_admin or enrolled voter
+    if (!election.results_published) {
+      const { user, error: authError } = await getAuthenticatedUser(req);
+      if (!user || authError) {
+        return NextResponse.json(
+          { error: authError || "Authentication required" },
+          { status: 401 }
+        );
+      }
+
+      const { data: adminMem } = await admin
+        .from("memberships")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("org_id", election.org_id)
+        .eq("role", "org_admin")
+        .limit(1)
+        .maybeSingle();
+
+      if (!adminMem) {
+        const userEmail = (user.email || "").toLowerCase().trim();
+        const { data: voterRow } = await admin
+          .from("eligible_voters")
+          .select("id")
+          .eq("election_id", electionId)
+          .eq("email", userEmail)
+          .limit(1)
+          .maybeSingle();
+
+        if (!voterRow) {
+          return NextResponse.json(
+            { error: "Forbidden: You do not have access to this election." },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     // Auto-update status based on duration window

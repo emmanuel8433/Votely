@@ -42,6 +42,17 @@ export async function POST(
 
     const authenticatedEmail = user.email.toLowerCase().trim();
 
+    // Per-user rate limit in addition to IP rate limit
+    const userRateLimit = checkRateLimit(req, {
+      limit: 10,
+      windowMs: 60000,
+      keyPrefix: "vote",
+      identifier: user.id,
+    });
+    if (!userRateLimit.success) {
+      return rateLimitExceededResponse(userRateLimit);
+    }
+
     // Prevent identity spoofing: Caller cannot submit under a different email than their authenticated identity
     if (voterEmail && voterEmail.toLowerCase().trim() !== authenticatedEmail) {
       return NextResponse.json(
@@ -126,18 +137,62 @@ export async function POST(
       );
     }
 
-    // 5. Validate choices length matches positions
+    // 5. Validate choices length, uniqueness, and ownership within this election
     const { data: positions } = await admin
       .from("positions")
       .select("id")
       .eq("election_id", electionId);
 
-    const posCount = positions?.length || 0;
+    const positionIds = (positions || []).map((p) => p.id);
+    const posCount = positionIds.length;
     if (!Array.isArray(choices) || choices.length !== posCount) {
       return NextResponse.json(
         { error: "You must select exactly one candidate for every position on the ballot" },
         { status: 400 }
       );
+    }
+
+    const validCandidatesByPos = new Map<string, Set<string>>();
+    if (posCount > 0) {
+      const { data: validCands, error: candErr } = await admin
+        .from("candidates")
+        .select("id, position_id")
+        .in("position_id", positionIds);
+
+      if (candErr) {
+        return NextResponse.json({ error: "Failed to verify ballot candidates" }, { status: 500 });
+      }
+
+      (validCands || []).forEach((cand) => {
+        const set = validCandidatesByPos.get(cand.position_id) || new Set<string>();
+        set.add(cand.id);
+        validCandidatesByPos.set(cand.position_id, set);
+      });
+    }
+
+    const seenPositions = new Set<string>();
+    for (const choice of choices) {
+      if (
+        !choice ||
+        typeof choice.position_id !== "string" ||
+        typeof choice.candidate_id !== "string"
+      ) {
+        return NextResponse.json({ error: "Invalid ballot selection format" }, { status: 400 });
+      }
+      if (seenPositions.has(choice.position_id)) {
+        return NextResponse.json(
+          { error: "Duplicate selection for the same position is not allowed" },
+          { status: 400 }
+        );
+      }
+      const allowedCandidates = validCandidatesByPos.get(choice.position_id);
+      if (!allowedCandidates || !allowedCandidates.has(choice.candidate_id)) {
+        return NextResponse.json(
+          { error: "Invalid candidate selection for this election" },
+          { status: 400 }
+        );
+      }
+      seenPositions.add(choice.position_id);
     }
 
     // 6. Record participation atomically (Race-Condition Protected by primary key constraint)

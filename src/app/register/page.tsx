@@ -57,24 +57,27 @@ function RegisterContent() {
 
           // 2. Create organization and membership via server route (uses service role)
           let orgId = "";
-          try {
-            const res = await fetch("/api/organizations", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                orgName,
-                orgType,
-                userId: data.user.id,
-                userEmail: email,
-                fullName: adminName,
-              }),
-            });
-            if (res.ok) {
-              const body = await res.json();
-              if (body?.org?.id) orgId = body.org.id;
+          if (data.session?.access_token) {
+            try {
+              const res = await fetch("/api/organizations", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${data.session.access_token}`,
+                },
+                body: JSON.stringify({
+                  orgName,
+                  orgType,
+                  fullName: adminName,
+                }),
+              });
+              if (res.ok) {
+                const body = await res.json();
+                if (body?.org?.id) orgId = body.org.id;
+              }
+            } catch {
+              // non-blocking
             }
-          } catch {
-            // non-blocking
           }
 
           // 3. Update store

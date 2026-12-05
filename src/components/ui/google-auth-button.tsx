@@ -71,15 +71,14 @@ export function GoogleAuthButton({
           (user.email ? user.email.split("@")[0] : "Voter");
         const authEmail = user.email || "";
 
+        const syncHeaders: Record<string, string> = { "Content-Type": "application/json" };
+        if (data.session?.access_token) {
+          syncHeaders.Authorization = `Bearer ${data.session.access_token}`;
+        }
         await fetch("/api/auth/sync", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: user.id,
-            email: authEmail,
-            fullName: authName,
-            role: "voter",
-          }),
+          headers: syncHeaders,
+          body: JSON.stringify({}),
         });
 
         store.registerAccount({ email: authEmail, role: "voter", full_name: authName });

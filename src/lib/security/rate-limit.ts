@@ -29,21 +29,21 @@ if (!globalScope.__rateLimitInterval && typeof setInterval !== "undefined") {
 }
 
 export function getClientIp(req: NextRequest): string {
-  const cfIp = req.headers.get("cf-connecting-ip");
-  if (cfIp) {
-    return cfIp.trim();
-  }
-  const trueClientIp = req.headers.get("true-client-ip");
-  if (trueClientIp) {
-    return trueClientIp.trim();
-  }
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
+  // Prefer platform-set headers (Vercel / reverse proxy) over easily spoofed client headers
+  const vercelIp = req.headers.get("x-vercel-forwarded-for");
+  if (vercelIp) {
+    return vercelIp.split(",")[0].trim();
   }
   const realIp = req.headers.get("x-real-ip");
   if (realIp) {
     return realIp.trim();
+  }
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded.split(",").map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
   return "127.0.0.1";
 }
@@ -52,6 +52,7 @@ export interface RateLimitOptions {
   limit: number;
   windowMs: number;
   keyPrefix?: string;
+  identifier?: string;
 }
 
 export interface RateLimitResult {
@@ -66,9 +67,9 @@ export function checkRateLimit(
   req: NextRequest,
   options: RateLimitOptions
 ): RateLimitResult {
-  const { limit, windowMs, keyPrefix = "rl" } = options;
+  const { limit, windowMs, keyPrefix = "rl", identifier } = options;
   const ip = getClientIp(req);
-  const key = `${keyPrefix}:${ip}`;
+  const key = identifier ? `${keyPrefix}:u:${identifier}` : `${keyPrefix}:ip:${ip}`;
   const now = Date.now();
 
   let record = rateLimitStore.get(key);

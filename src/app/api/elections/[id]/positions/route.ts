@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { verifyOrgAdmin } from "@/lib/auth/server-auth";
+import { getAuthenticatedUser, verifyOrgAdmin } from "@/lib/auth/server-auth";
 
 function isValidUUID(val: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val);
@@ -15,6 +15,53 @@ export async function GET(
     const admin = supabaseAdmin();
     if (!admin || !isValidUUID(electionId)) {
       return NextResponse.json({ success: true, positions: [] });
+    }
+
+    const { data: election, error: elErr } = await admin
+      .from("elections")
+      .select("org_id, results_published")
+      .eq("id", electionId)
+      .single();
+
+    if (elErr || !election) {
+      return NextResponse.json({ error: "Election not found" }, { status: 404 });
+    }
+
+    if (!election.results_published) {
+      const { user, error: authError } = await getAuthenticatedUser(req);
+      if (!user || authError) {
+        return NextResponse.json(
+          { error: authError || "Authentication required" },
+          { status: 401 }
+        );
+      }
+
+      const { data: adminMem } = await admin
+        .from("memberships")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("org_id", election.org_id)
+        .eq("role", "org_admin")
+        .limit(1)
+        .maybeSingle();
+
+      if (!adminMem) {
+        const userEmail = (user.email || "").toLowerCase().trim();
+        const { data: voterRow } = await admin
+          .from("eligible_voters")
+          .select("id")
+          .eq("election_id", electionId)
+          .eq("email", userEmail)
+          .limit(1)
+          .maybeSingle();
+
+        if (!voterRow) {
+          return NextResponse.json(
+            { error: "Forbidden: You do not have access to this election." },
+            { status: 403 }
+          );
+        }
+      }
     }
 
     const { data: posData, error } = await admin
@@ -136,9 +183,17 @@ export async function DELETE(
       );
     }
 
-    const { error } = await admin.from("positions").delete().eq("id", posId);
+    const { data: deletedRows, error } = await admin
+      .from("positions")
+      .delete()
+      .eq("id", posId)
+      .eq("election_id", electionId)
+      .select("id");
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      return NextResponse.json({ error: "Position not found in this election." }, { status: 404 });
     }
 
     return NextResponse.json({ success: true });
