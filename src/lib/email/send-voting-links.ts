@@ -27,6 +27,16 @@ const PLACEHOLDER_DOMAINS = new Set([
   "example.org",
   "example.net",
   "test.com",
+  "sample.com",
+  "sample.org",
+  "demo.com",
+  "domain.com",
+  "email.com",
+  "acme.com",
+  "organisation.org",
+  "organization.org",
+  "foo.com",
+  "bar.com",
   "localhost",
   "invalid",
 ]);
@@ -223,11 +233,30 @@ export async function sendVotingLinks(
 
     try {
       const { error } = await resend.batch.send(payload);
-      if (error) {
-        failedIds.push(...batch.map((r) => r.id));
-        errors.push(error.message || "Batch email delivery failed");
-      } else {
+      if (!error) {
         sentIds.push(...batch.map((r) => r.id));
+        continue;
+      }
+
+      // If batch fails (e.g., 422 validation_error on one address), fall back to per-recipient sends
+      // so valid addresses still succeed and we can report the exact offending email.
+      for (let j = 0; j < batch.length; j++) {
+        const recipient = batch[j];
+        const singlePayload = payload[j];
+        try {
+          const { error: singleErr } = await resend.emails.send(singlePayload);
+          if (singleErr) {
+            failedIds.push(recipient.id);
+            errors.push(`${recipient.email}: ${singleErr.message || "Delivery failed"}`);
+          } else {
+            sentIds.push(recipient.id);
+          }
+        } catch (singleEx: unknown) {
+          failedIds.push(recipient.id);
+          errors.push(
+            `${recipient.email}: ${singleEx instanceof Error ? singleEx.message : "Delivery failed"}`
+          );
+        }
       }
     } catch (err: unknown) {
       failedIds.push(...batch.map((r) => r.id));
