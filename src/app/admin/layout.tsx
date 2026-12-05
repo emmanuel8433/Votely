@@ -82,8 +82,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-ice flex flex-col text-ink">
       {/* Top Administration Bar */}
       <header className="sticky top-0 z-40 border-b border-navy/10 bg-white shadow-2xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3 sm:gap-6 min-w-0">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 sm:gap-4 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5 sm:gap-6 min-w-0 flex-1">
             <Link
               href="/"
               className="font-display text-2xl font-bold text-navy tracking-tight shrink-0"
@@ -93,15 +93,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
             <div className="h-5 w-px bg-navy/15 hidden sm:block shrink-0" />
 
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-navy text-white text-xs font-bold">
                 {orgInitial}
               </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-navy leading-none truncate max-w-[140px] sm:max-w-[220px]">
+              <div className="min-w-0 flex-1">
+                <p
+                  className="text-xs font-bold text-navy leading-snug truncate sm:max-w-[220px]"
+                  title={displayName}
+                >
                   {displayName}
                 </p>
-                <p className="text-[10px] text-ink/50 mt-0.5 hidden xs:block truncate">Admin Workspace</p>
+                <p className="text-[10px] text-ink/50 leading-tight hidden sm:block truncate">
+                  Admin Workspace
+                </p>
               </div>
             </div>
           </div>
