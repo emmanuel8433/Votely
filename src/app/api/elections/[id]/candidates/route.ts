@@ -8,10 +8,10 @@ function isValidUUID(val: string): boolean {
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const { position_id, full_name, bio, photo_path } = await req.json();
 
     const admin = supabaseAdmin();
@@ -87,10 +87,10 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const { searchParams } = new URL(req.url);
     const candidateId = searchParams.get("candidateId");
 

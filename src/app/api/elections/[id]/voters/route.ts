@@ -10,10 +10,10 @@ function isValidUUID(val: string): boolean {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const admin = supabaseAdmin();
     if (!admin || !isValidUUID(electionId)) {
       return NextResponse.json({ success: true, voters: [] });
@@ -85,7 +85,7 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Rate limiting for voter management
@@ -94,7 +94,7 @@ export async function POST(
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const body = await req.json();
 
     const admin = supabaseAdmin();
@@ -202,7 +202,7 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const rateLimit = checkRateLimit(req, { limit: 30, windowMs: 60000, keyPrefix: "voters" });
@@ -210,7 +210,7 @@ export async function DELETE(
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const { searchParams } = new URL(req.url);
     const voterId = searchParams.get("voterId");
 
@@ -324,7 +324,7 @@ export async function DELETE(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const rateLimit = checkRateLimit(req, { limit: 30, windowMs: 60000, keyPrefix: "voters" });
@@ -332,7 +332,7 @@ export async function PATCH(
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const body = await req.json().catch(() => null);
 
     if (!body || typeof body.is_blocked !== "boolean") {

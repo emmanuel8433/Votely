@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { isValidEmail } from "../security/validation";
 
 export interface VoterInviteRecipient {
   id: string;
@@ -41,6 +42,23 @@ const PLACEHOLDER_DOMAINS = new Set([
   "invalid",
 ]);
 
+function sanitizeHttpUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Invalid invite URL.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Invite URL must use http or https protocol.");
+  }
+  return parsed.toString();
+}
+
+function stripHeaderControlChars(value: string): string {
+  return value.replace(/[\r\n\0]+/g, " ").trim();
+}
+
 function isPlaceholderEmail(email: string): boolean {
   const domain = email.split("@")[1]?.toLowerCase().trim() || "";
   return PLACEHOLDER_DOMAINS.has(domain) || domain.endsWith(".example") || domain.endsWith(".invalid");
@@ -81,7 +99,7 @@ function buildEmailHtml(params: {
     : "Hello,";
   const safeTitle = escapeHtml(params.electionTitle);
   const safeOrg = params.organizationName ? escapeHtml(params.organizationName) : "Your organization";
-  const safeUrl = escapeHtml(params.inviteUrl);
+  const safeUrl = escapeHtml(sanitizeHttpUrl(params.inviteUrl));
   const opensAt = escapeHtml(formatDateTime(params.startsAt));
   const closesAt = escapeHtml(formatDateTime(params.endsAt));
 
@@ -174,6 +192,7 @@ function buildEmailText(params: {
 export async function sendVotingLinks(
   params: SendVotingLinksParams
 ): Promise<SendVotingLinksResult> {
+  const safeInviteUrl = sanitizeHttpUrl(params.inviteUrl);
   const gmailUser = process.env.GMAIL_USER?.trim();
   const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
 
@@ -193,7 +212,7 @@ export async function sendVotingLinks(
 
   const deliverableRecipients: VoterInviteRecipient[] = [];
   for (const recipient of params.recipients) {
-    if (isPlaceholderEmail(recipient.email)) {
+    if (!isValidEmail(recipient.email) || isPlaceholderEmail(recipient.email)) {
       skippedIds.push(recipient.id);
     } else {
       deliverableRecipients.push(recipient);
@@ -221,6 +240,8 @@ export async function sendVotingLinks(
     },
   });
 
+  const safeSubjectTitle = stripHeaderControlChars(params.electionTitle);
+
   try {
     const CONCURRENCY = 5;
     for (let i = 0; i < deliverableRecipients.length; i += CONCURRENCY) {
@@ -230,15 +251,15 @@ export async function sendVotingLinks(
           try {
             await transporter.sendMail({
               from: fromAddress,
-              to: recipient.email,
-              subject: `You're invited to vote: ${params.electionTitle}`,
+              to: recipient.email.trim(),
+              subject: `You're invited to vote: ${safeSubjectTitle}`,
               html: buildEmailHtml({
                 recipientName: recipient.full_name,
                 electionTitle: params.electionTitle,
                 organizationName: params.organizationName,
                 startsAt: params.startsAt,
                 endsAt: params.endsAt,
-                inviteUrl: params.inviteUrl,
+                inviteUrl: safeInviteUrl,
               }),
               text: buildEmailText({
                 recipientName: recipient.full_name,
@@ -246,15 +267,14 @@ export async function sendVotingLinks(
                 organizationName: params.organizationName,
                 startsAt: params.startsAt,
                 endsAt: params.endsAt,
-                inviteUrl: params.inviteUrl,
+                inviteUrl: safeInviteUrl,
               }),
             });
             sentIds.push(recipient.id);
           } catch (err: unknown) {
+            console.error("[sendVotingLinks] Delivery failed for recipient", recipient.id, err);
             failedIds.push(recipient.id);
-            errors.push(
-              `${recipient.email}: ${err instanceof Error ? err.message : "Delivery failed"}`
-            );
+            errors.push(`${recipient.email}: Delivery failed`);
           }
         })
       );

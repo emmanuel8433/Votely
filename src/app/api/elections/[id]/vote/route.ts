@@ -10,7 +10,7 @@ function isValidUUID(val: string): boolean {
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // 0. Rate limiting protection against automated vote-stuffing
@@ -19,7 +19,7 @@ export async function POST(
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const body = await req.json();
     const { voterEmail, choices } = body;
 

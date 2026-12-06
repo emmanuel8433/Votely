@@ -8,10 +8,10 @@ function isValidUUID(val: string): boolean {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const admin = supabaseAdmin();
     if (!admin || !isValidUUID(electionId)) {
       return NextResponse.json({ success: true, positions: [] });
@@ -95,10 +95,10 @@ export async function GET(
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const { title } = await req.json();
 
     const admin = supabaseAdmin();
@@ -151,10 +151,10 @@ export async function POST(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const { searchParams } = new URL(req.url);
     const posId = searchParams.get("posId");
 

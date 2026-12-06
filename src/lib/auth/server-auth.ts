@@ -29,7 +29,7 @@ export async function getAuthenticatedUser(req?: NextRequest): Promise<AuthUserR
           }
         }
         try {
-          const serverClient = supabaseServer();
+          const serverClient = await supabaseServer();
           const { data, error } = await serverClient.auth.getUser(token);
           if (data?.user && !error) {
             return { user: data.user, error: null };
@@ -42,7 +42,7 @@ export async function getAuthenticatedUser(req?: NextRequest): Promise<AuthUserR
 
     // 2. Check cookies via supabaseServer()
     try {
-      const serverClient = supabaseServer();
+      const serverClient = await supabaseServer();
       const { data, error } = await serverClient.auth.getUser();
       if (data?.user && !error) {
         return { user: data.user, error: null };

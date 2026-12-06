@@ -8,10 +8,10 @@ function isValidUUID(val: string): boolean {
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const admin = supabaseAdmin();
     if (!admin || !isValidUUID(electionId)) {
       return NextResponse.json({ error: "Invalid election id" }, { status: 400 });
@@ -129,10 +129,10 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const updates = await req.json();
 
     const admin = supabaseAdmin();
@@ -189,10 +189,10 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const admin = supabaseAdmin();
     if (!admin || !isValidUUID(electionId)) {
       return NextResponse.json({ error: "Invalid election id" }, { status: 400 });

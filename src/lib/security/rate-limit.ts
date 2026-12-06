@@ -26,6 +26,7 @@ if (!globalScope.__rateLimitInterval && typeof setInterval !== "undefined") {
       }
     });
   }, 300000);
+  globalScope.__rateLimitInterval.unref?.();
 }
 
 export function getClientIp(req: NextRequest): string {

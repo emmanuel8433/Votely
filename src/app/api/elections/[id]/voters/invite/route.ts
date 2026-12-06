@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { verifyOrgAdmin } from "@/lib/auth/server-auth";
+import { verifyOrgAdmin, getAuthenticatedUser } from "@/lib/auth/server-auth";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 import { sendVotingLinks } from "@/lib/email/send-voting-links";
 
@@ -12,13 +12,33 @@ function isValidUUID(val: string): boolean {
 
 function resolveInviteUrl(req: NextRequest, electionId: string): string {
   const envOrigin = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
-  const origin = envOrigin || req.nextUrl.origin;
-  return `${origin}/vote/join?election=${electionId}`;
+  if (envOrigin) {
+    const parsed = new URL(envOrigin);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("NEXT_PUBLIC_SITE_URL must use http or https protocol.");
+    }
+    return `${parsed.origin}/vote/join?election=${encodeURIComponent(electionId)}`;
+  }
+
+  const vercelHost = (
+    process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+  )?.trim();
+  if (vercelHost) {
+    return `https://${vercelHost.replace(/^https?:\/\//, "").replace(/\/+$/, "")}/vote/join?election=${encodeURIComponent(electionId)}`;
+  }
+
+  const isLocalHost =
+    req.nextUrl.hostname === "localhost" || req.nextUrl.hostname === "127.0.0.1";
+  if (process.env.NODE_ENV !== "production" || isLocalHost) {
+    return `${req.nextUrl.origin}/vote/join?election=${encodeURIComponent(electionId)}`;
+  }
+
+  throw new Error("Server origin is not configured. Set NEXT_PUBLIC_SITE_URL.");
 }
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Strict rate limit for bulk email dispatch (max 5 sends per 5 minutes per IP)
@@ -31,7 +51,7 @@ export async function POST(
       return rateLimitExceededResponse(rateLimit);
     }
 
-    const electionId = params.id;
+    const { id: electionId } = await params;
     const body = await req.json().catch(() => ({}));
     const mode: InviteMode =
       body.mode === "uninvited" || body.mode === "unvoted" || body.mode === "selected"
@@ -50,7 +70,14 @@ export async function POST(
     }
 
     const admin = supabaseAdmin();
-    if (!admin || !isValidUUID(electionId)) {
+    if (!admin) {
+      const { user, error: authErr } = await getAuthenticatedUser(req);
+      if (!user || authErr) {
+        return NextResponse.json(
+          { error: "Unauthorized: Sign-in required." },
+          { status: 401 }
+        );
+      }
       return NextResponse.json({
         success: true,
         sent: mode === "selected" ? selectedIds.length : 0,
@@ -58,6 +85,20 @@ export async function POST(
         failed: 0,
         demo: true,
       });
+    }
+
+    if (!isValidUUID(electionId)) {
+      const { user, error: authErr } = await getAuthenticatedUser(req);
+      if (!user || authErr) {
+        return NextResponse.json(
+          { error: "Unauthorized: Sign-in required." },
+          { status: 401 }
+        );
+      }
+      return NextResponse.json(
+        { error: "Invalid election ID." },
+        { status: 400 }
+      );
     }
 
     // 1. Fetch election + organization name
@@ -104,7 +145,11 @@ export async function POST(
       .eq("election_id", electionId);
 
     if (vErr) {
-      return NextResponse.json({ error: vErr.message }, { status: 500 });
+      console.error("[voter-invite] Failed to load eligible voters:", vErr);
+      return NextResponse.json(
+        { error: "Failed to load eligible voters." },
+        { status: 500 }
+      );
     }
 
     const votersList = allVoters || [];
@@ -198,7 +243,10 @@ export async function POST(
     if (result.sentIds.length === 0 && (result.failedIds.length > 0 || result.skippedIds.length > 0)) {
       return NextResponse.json(
         {
-          error: result.errors[0] || "Failed to send voting link emails.",
+          error:
+            result.failedIds.length > 0
+              ? "Failed to send voting link emails."
+              : result.errors[0] || "No deliverable voter email addresses found.",
           sent: 0,
           skipped: totalSkipped,
           failed: result.failedIds.length,
@@ -218,7 +266,7 @@ export async function POST(
       { headers: rateLimit.headers }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[voter-invite] Unexpected error:", err);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
