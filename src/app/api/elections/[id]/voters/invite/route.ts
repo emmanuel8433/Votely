@@ -146,7 +146,7 @@ export async function POST(
       );
     }
 
-    // 5. Dispatch emails via Resend
+    // 5. Dispatch emails via Nodemailer (Gmail SMTP)
     const orgRecord = Array.isArray(election.organizations)
       ? election.organizations[0]
       : election.organizations;

@@ -1,4 +1,4 @@
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 export interface VoterInviteRecipient {
   id: string;
@@ -169,21 +169,22 @@ function buildEmailText(params: {
 }
 
 /**
- * Sends voting link emails in batches of up to 100 using Resend.
+ * Sends voting link emails using Nodemailer over Gmail SMTP.
  */
 export async function sendVotingLinks(
   params: SendVotingLinksParams
 ): Promise<SendVotingLinksResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+
+  if (!gmailUser || !gmailAppPassword) {
     throw new Error(
-      "Email service is not configured. Set RESEND_API_KEY (and EMAIL_FROM) in your environment variables."
+      "Email service is not configured. Set GMAIL_USER and GMAIL_APP_PASSWORD in your environment variables."
     );
   }
 
   const fromAddress =
-    process.env.EMAIL_FROM?.trim() || "Votely <onboarding@resend.dev>";
-  const resend = new Resend(apiKey);
+    process.env.EMAIL_FROM?.trim() || `Votely <${gmailUser}>`;
 
   const sentIds: string[] = [];
   const failedIds: string[] = [];
@@ -201,67 +202,65 @@ export async function sendVotingLinks(
 
   if (skippedIds.length > 0) {
     errors.push(
-      `Skipped ${skippedIds.length} placeholder email(s) (e.g. @example.com) that Resend rejects.`
+      `Skipped ${skippedIds.length} placeholder email(s) (e.g. @example.com).`
     );
   }
 
-  const BATCH_SIZE = 100;
-  for (let i = 0; i < deliverableRecipients.length; i += BATCH_SIZE) {
-    const batch = deliverableRecipients.slice(i, i + BATCH_SIZE);
+  if (deliverableRecipients.length === 0) {
+    return { sentIds, failedIds, skippedIds, errors };
+  }
 
-    const payload = batch.map((recipient) => ({
-      from: fromAddress,
-      to: [recipient.email],
-      subject: `You're invited to vote: ${params.electionTitle}`,
-      html: buildEmailHtml({
-        recipientName: recipient.full_name,
-        electionTitle: params.electionTitle,
-        organizationName: params.organizationName,
-        startsAt: params.startsAt,
-        endsAt: params.endsAt,
-        inviteUrl: params.inviteUrl,
-      }),
-      text: buildEmailText({
-        recipientName: recipient.full_name,
-        electionTitle: params.electionTitle,
-        organizationName: params.organizationName,
-        startsAt: params.startsAt,
-        endsAt: params.endsAt,
-        inviteUrl: params.inviteUrl,
-      }),
-    }));
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 100,
+    auth: {
+      user: gmailUser,
+      pass: gmailAppPassword,
+    },
+  });
 
-    try {
-      const { error } = await resend.batch.send(payload);
-      if (!error) {
-        sentIds.push(...batch.map((r) => r.id));
-        continue;
-      }
-
-      // If batch fails (e.g., 422 validation_error on one address), fall back to per-recipient sends
-      // so valid addresses still succeed and we can report the exact offending email.
-      for (let j = 0; j < batch.length; j++) {
-        const recipient = batch[j];
-        const singlePayload = payload[j];
-        try {
-          const { error: singleErr } = await resend.emails.send(singlePayload);
-          if (singleErr) {
-            failedIds.push(recipient.id);
-            errors.push(`${recipient.email}: ${singleErr.message || "Delivery failed"}`);
-          } else {
+  try {
+    const CONCURRENCY = 5;
+    for (let i = 0; i < deliverableRecipients.length; i += CONCURRENCY) {
+      const chunk = deliverableRecipients.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        chunk.map(async (recipient) => {
+          try {
+            await transporter.sendMail({
+              from: fromAddress,
+              to: recipient.email,
+              subject: `You're invited to vote: ${params.electionTitle}`,
+              html: buildEmailHtml({
+                recipientName: recipient.full_name,
+                electionTitle: params.electionTitle,
+                organizationName: params.organizationName,
+                startsAt: params.startsAt,
+                endsAt: params.endsAt,
+                inviteUrl: params.inviteUrl,
+              }),
+              text: buildEmailText({
+                recipientName: recipient.full_name,
+                electionTitle: params.electionTitle,
+                organizationName: params.organizationName,
+                startsAt: params.startsAt,
+                endsAt: params.endsAt,
+                inviteUrl: params.inviteUrl,
+              }),
+            });
             sentIds.push(recipient.id);
+          } catch (err: unknown) {
+            failedIds.push(recipient.id);
+            errors.push(
+              `${recipient.email}: ${err instanceof Error ? err.message : "Delivery failed"}`
+            );
           }
-        } catch (singleEx: unknown) {
-          failedIds.push(recipient.id);
-          errors.push(
-            `${recipient.email}: ${singleEx instanceof Error ? singleEx.message : "Delivery failed"}`
-          );
-        }
-      }
-    } catch (err: unknown) {
-      failedIds.push(...batch.map((r) => r.id));
-      errors.push(err instanceof Error ? err.message : "Unexpected email delivery error");
+        })
+      );
     }
+  } finally {
+    transporter.close();
   }
 
   return { sentIds, failedIds, skippedIds, errors };
