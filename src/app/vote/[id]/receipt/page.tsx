@@ -187,14 +187,24 @@ function ReceiptContent() {
   }
 
   return (
-    <div className="max-w-xl mx-auto space-y-6">
-      <div className="bg-white rounded-3xl p-6 sm:p-10 border border-navy/10 shadow-xl text-center space-y-6">
-        <div className="mx-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-3xl bg-teal text-white shadow-sm">
-          <CheckCircle2 size={34} strokeWidth={2.5} />
+    <div className="max-w-xl mx-auto space-y-6 print:max-w-[640px] print:space-y-0">
+      <div className="bg-white rounded-3xl p-6 sm:p-10 border border-navy/10 shadow-xl text-center space-y-6 print:rounded-2xl print:border-navy/20 print:shadow-none print:p-6 print:space-y-4 print:break-inside-avoid">
+        {/* Print-only brand header */}
+        <div className="hidden print:flex items-center justify-between border-b border-navy/15 pb-3 text-left">
+          <span className="font-display text-xl font-bold text-navy tracking-tight">
+            Votely<span className="text-teal">.</span>
+          </span>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+            Official Vote Confirmation
+          </span>
+        </div>
+
+        <div className="mx-auto flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-3xl bg-teal text-white shadow-sm print:h-12 print:w-12 print:rounded-2xl print:shadow-none print:border print:border-teal-600/20">
+          <CheckCircle2 size={34} strokeWidth={2.5} className="print:h-7 print:w-7" />
         </div>
 
         <div className="space-y-1 min-w-0">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy break-words">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy break-words print:text-2xl">
             Ballot Successfully Cast
           </h1>
           <p className="text-xs sm:text-sm text-ink/75 break-words">
@@ -204,31 +214,46 @@ function ReceiptContent() {
         </div>
 
         {/* Verification Card */}
-        <div className="rounded-2xl border border-navy/10 bg-ice p-5 sm:p-6 text-left space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-navy/10 pb-3 gap-2">
+        <div className="rounded-2xl border border-navy/10 bg-ice p-5 sm:p-6 text-left space-y-4 print:border-navy/20 print:p-4 print:space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-navy/10 pb-3 gap-2 print:flex-row print:items-center print:pb-2.5">
             <span className="text-xs font-bold text-navy uppercase tracking-wider">
               Official Ballot Receipt
             </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-600 bg-teal-100 px-2 py-0.5 rounded-full self-start sm:self-auto">
-              <ShieldCheck size={12} /> Sealed & Anonymized
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-600 bg-teal-100 px-2.5 py-0.5 rounded-full self-start sm:self-auto shrink-0 print:border print:border-teal-600/20">
+              <ShieldCheck size={12} /> Sealed &amp; Anonymized
             </span>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div>
-              <p className="text-ink/50 text-[10px] uppercase font-semibold">Verification Code</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs print:grid-cols-2">
+            <div className="sm:col-span-2 print:col-span-2">
+              <p className="text-ink/50 text-[10px] uppercase font-semibold tracking-wide">
+                Verification Code
+              </p>
               <p className="font-mono text-sm sm:text-base font-bold text-navy mt-0.5 tracking-wider select-all break-all">
                 {receiptCode}
               </p>
             </div>
 
             <div>
-              <p className="text-ink/50 text-[10px] uppercase font-semibold">Timestamp</p>
+              <p className="text-ink/50 text-[10px] uppercase font-semibold tracking-wide">
+                Timestamp
+              </p>
               <p className="font-medium text-navy mt-0.5 break-words">{timestamp}</p>
             </div>
 
             <div>
-              <p className="text-ink/50 text-[10px] uppercase font-semibold">Voter Status</p>
+              <p className="text-ink/50 text-[10px] uppercase font-semibold tracking-wide">
+                Election
+              </p>
+              <p className="font-medium text-navy mt-0.5 break-words">
+                {election?.title || "—"}
+              </p>
+            </div>
+
+            <div className="sm:col-span-2 print:col-span-2">
+              <p className="text-ink/50 text-[10px] uppercase font-semibold tracking-wide">
+                Voter Status
+              </p>
               <p className="font-medium text-navy mt-0.5 break-words">
                 Eligibility marked as participated • Zero duplicate ballots permitted
               </p>
@@ -236,7 +261,7 @@ function ReceiptContent() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-teal-100/40 p-3.5 text-left text-xs text-ink/75 leading-relaxed flex items-start gap-2.5">
+        <div className="rounded-xl bg-teal-100/40 border border-teal-600/15 p-3.5 text-left text-xs text-ink/75 leading-relaxed flex items-start gap-2.5 print:p-3">
           <ShieldCheck size={16} className="text-teal-600 shrink-0 mt-0.5" />
           <span className="break-words">
             <strong>Ballot Secrecy Guarantee:</strong> This receipt confirms your participation, but
@@ -245,7 +270,7 @@ function ReceiptContent() {
           </span>
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+        <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center print:hidden">
           <Button variant="outline" size="md" onClick={() => window.print()} className="w-full sm:w-auto">
             <Printer size={15} /> Print Receipt
           </Button>
@@ -263,6 +288,12 @@ function ReceiptContent() {
               </Button>
             </Link>
           )}
+        </div>
+
+        {/* Print-only secrecy footer inside the receipt card */}
+        <div className="hidden print:flex items-center justify-center gap-1.5 border-t border-navy/15 pt-3 text-[11px] text-ink-muted">
+          <ShieldCheck size={13} className="text-teal-600 shrink-0" />
+          <span>Votely Ballot Secrecy Architecture • Cryptographically Isolated Ballots</span>
         </div>
       </div>
     </div>

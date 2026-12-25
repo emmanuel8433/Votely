@@ -47,9 +47,9 @@ export default function VoterLayout({ children }: { children: React.ReactNode })
 
 
   return (
-    <div className="min-h-screen bg-ice flex flex-col text-ink">
+    <div className="min-h-screen bg-ice flex flex-col text-ink print:min-h-0 print:bg-white print:block">
       {/* Voter Portal Top Navigation */}
-      <header className="sticky top-0 z-40 border-b border-navy/10 bg-white shadow-2xs">
+      <header className="sticky top-0 z-40 border-b border-navy/10 bg-white shadow-2xs print:hidden">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             href="/vote"
@@ -67,11 +67,11 @@ export default function VoterLayout({ children }: { children: React.ReactNode })
       </header>
 
       {/* Main Ballot Surface */}
-      <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-6 sm:py-8 sm:px-6">
+      <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-6 sm:py-8 sm:px-6 print:max-w-none print:p-0">
         {children}
       </main>
 
-      <footer className="border-t border-navy/10 bg-white py-6 text-center text-xs text-ink-muted">
+      <footer className="border-t border-navy/10 bg-white py-6 text-center text-xs text-ink-muted print:hidden">
         <div className="flex items-center justify-center gap-1.5 px-4">
           <ShieldCheck size={14} className="text-teal-600 shrink-0" />
           <span className="break-words">
