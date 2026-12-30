@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAuthenticatedUser, verifyOrgAdmin } from "@/lib/auth/server-auth";
-import { isValidEmail } from "@/lib/security/validation";
+import { isValidEmail, normalizeEmail, normalizeExternalId } from "@/lib/security/validation";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 function isValidUUID(val: string): boolean {
@@ -138,6 +138,22 @@ export async function POST(
     if (body.voters && Array.isArray(body.voters)) {
       let added = 0;
       let skipped = 0;
+      let emailDuplicates = 0;
+      let idDuplicates = 0;
+
+      // Load existing voters to detect normalized email & external_id conflicts before insert
+      const { data: existingRows } = await admin
+        .from("eligible_voters")
+        .select("email, normalized_email, external_id")
+        .eq("election_id", electionId);
+
+      const existingEmails = new Set<string>();
+      const existingIds = new Set<string>();
+      (existingRows || []).forEach((row) => {
+        existingEmails.add(row.normalized_email || normalizeEmail(row.email));
+        const normId = normalizeExternalId(row.external_id);
+        if (normId) existingIds.add(normId);
+      });
 
       for (const item of body.voters) {
         if (!item.email || !isValidEmail(item.email)) {
@@ -145,20 +161,55 @@ export async function POST(
           continue;
         }
         const cleanEmail = item.email.toLowerCase().trim();
+        const normEmail = normalizeEmail(cleanEmail);
+        const rawExternalId =
+          typeof item.external_id === "string" ? item.external_id.trim() : "";
+        const normExternalId = normalizeExternalId(rawExternalId);
+
+        if (existingEmails.has(normEmail)) {
+          skipped++;
+          emailDuplicates++;
+          continue;
+        }
+        if (normExternalId && existingIds.has(normExternalId)) {
+          skipped++;
+          idDuplicates++;
+          continue;
+        }
+
         const { error: insErr } = await admin.from("eligible_voters").insert({
           election_id: electionId,
           email: cleanEmail,
+          normalized_email: normEmail,
+          external_id: rawExternalId || null,
           full_name: item.full_name || null,
         });
 
         if (insErr) {
           skipped++;
+          if (insErr.code === "23505") {
+            if (String(insErr.message || "").includes("external_id")) {
+              idDuplicates++;
+            } else {
+              emailDuplicates++;
+            }
+          }
         } else {
           added++;
+          existingEmails.add(normEmail);
+          if (normExternalId) existingIds.add(normExternalId);
         }
       }
 
-      return NextResponse.json({ success: true, added, skipped }, { headers: rateLimit.headers });
+      return NextResponse.json(
+        {
+          success: true,
+          added,
+          skipped,
+          duplicates: { email: emailDuplicates, external_id: idDuplicates },
+        },
+        { headers: rateLimit.headers }
+      );
     }
 
     // Single voter
@@ -166,12 +217,48 @@ export async function POST(
     if (!isValidEmail(cleanEmail)) {
       return NextResponse.json({ error: "A valid, well-formed email address is required (e.g. name@domain.com)." }, { status: 400 });
     }
+    const normEmail = normalizeEmail(cleanEmail);
+    const rawExternalId =
+      typeof body.external_id === "string" ? body.external_id.trim() : "";
+    const normExternalId = normalizeExternalId(rawExternalId);
+
+    // Explicit pre-check for normalized email / external_id duplicates
+    const { data: existingRows } = await admin
+      .from("eligible_voters")
+      .select("email, normalized_email, external_id")
+      .eq("election_id", electionId);
+
+    const dupEmail = (existingRows || []).find(
+      (r) => (r.normalized_email || normalizeEmail(r.email)) === normEmail
+    );
+    if (dupEmail) {
+      return NextResponse.json(
+        { error: "A voter with this email (or alias) already exists in this election" },
+        { status: 409 }
+      );
+    }
+
+    if (normExternalId) {
+      const dupId = (existingRows || []).find(
+        (r) => normalizeExternalId(r.external_id) === normExternalId
+      );
+      if (dupId) {
+        return NextResponse.json(
+          {
+            error: `ID "${rawExternalId}" is already enrolled in this election under ${dupId.email}`,
+          },
+          { status: 409 }
+        );
+      }
+    }
 
     const { data: newVoter, error: insErr } = await admin
       .from("eligible_voters")
       .insert({
         election_id: electionId,
         email: cleanEmail,
+        normalized_email: normEmail,
+        external_id: rawExternalId || null,
         full_name: body.full_name || null,
       })
       .select()
@@ -180,7 +267,11 @@ export async function POST(
     if (insErr) {
       if (insErr.code === "23505") {
         return NextResponse.json(
-          { error: "A voter with this email already exists in this election" },
+          {
+            error: String(insErr.message || "").includes("external_id")
+              ? "A voter with this ID already exists in this election"
+              : "A voter with this email already exists in this election",
+          },
           { status: 409 }
         );
       }

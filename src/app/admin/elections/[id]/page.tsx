@@ -88,6 +88,7 @@ export default function ElectionDetailPage() {
   // Single voter add form & bulk selection state
   const [voterEmail, setVoterEmail] = useState("");
   const [voterName, setVoterName] = useState("");
+  const [voterExternalId, setVoterExternalId] = useState("");
   const [voterSearch, setVoterSearch] = useState("");
   const [deletingVoterId, setDeletingVoterId] = useState<string | null>(null);
   const [blockingVoterId, setBlockingVoterId] = useState<string | null>(null);
@@ -206,9 +207,11 @@ export default function ElectionDetailPage() {
       await store.addVoter(electionId, {
         email: voterEmail.trim(),
         full_name: voterName.trim() || undefined,
+        external_id: voterExternalId.trim() || undefined,
       });
       setVoterEmail("");
       setVoterName("");
+      setVoterExternalId("");
       setFeedback("Voter added to roster");
       await refreshData();
     } catch (err: unknown) {
@@ -433,7 +436,8 @@ export default function ElectionDetailPage() {
   const filteredVoters = voters.filter(
     (v) =>
       v.email.toLowerCase().includes(voterSearch.toLowerCase()) ||
-      (v.full_name && v.full_name.toLowerCase().includes(voterSearch.toLowerCase()))
+      (v.full_name && v.full_name.toLowerCase().includes(voterSearch.toLowerCase())) ||
+      (v.external_id && v.external_id.toLowerCase().includes(voterSearch.toLowerCase()))
   );
 
   const selectableFilteredVoters = filteredVoters.filter((v) => !v.voted);
@@ -814,6 +818,14 @@ export default function ElectionDetailPage() {
                 onChange={(e) => setVoterName(e.target.value)}
               />
             </div>
+            <div className="w-full sm:w-44">
+              <Input
+                label="Staff / Student ID (Optional)"
+                placeholder="e.g. STU-1001"
+                value={voterExternalId}
+                onChange={(e) => setVoterExternalId(e.target.value)}
+              />
+            </div>
             <Button type="submit" size="md" className="w-full sm:w-auto">
               <Plus size={15} /> Add to Roster
             </Button>
@@ -824,7 +836,7 @@ export default function ElectionDetailPage() {
             <Search size={16} className="text-ink/40 shrink-0" />
             <input
               type="text"
-              placeholder="Search voters by name or email..."
+              placeholder="Search voters by name, email, or ID..."
               value={voterSearch}
               onChange={(e) => setVoterSearch(e.target.value)}
               className="w-full bg-transparent text-ink placeholder:text-ink/40 focus:outline-none"
@@ -931,6 +943,7 @@ export default function ElectionDetailPage() {
                     </th>
                     <th className="px-5 py-3.5">Voter Email</th>
                     <th className="px-5 py-3.5">Full Name</th>
+                    <th className="px-5 py-3.5">ID</th>
                     <th className="px-5 py-3.5">Ballot Status</th>
                     <th className="px-5 py-3.5">Activity Time</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
@@ -939,7 +952,7 @@ export default function ElectionDetailPage() {
                 <tbody className="divide-y divide-navy/5">
                   {filteredVoters.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-8 text-center text-ink/60">
+                      <td colSpan={7} className="px-5 py-8 text-center text-ink/60">
                         {voters.length === 0
                           ? "No eligible voters enrolled yet. Add a voter or import via CSV."
                           : "No voters match your search query."}
@@ -970,6 +983,7 @@ export default function ElectionDetailPage() {
                           </td>
                           <td className="px-5 py-3.5 font-semibold text-navy break-all">{voter.email}</td>
                           <td className="px-5 py-3.5 text-ink/75 break-words">{voter.full_name || "—"}</td>
+                          <td className="px-5 py-3.5 font-mono text-[11px] text-ink/70 whitespace-nowrap">{voter.external_id || "—"}</td>
                           <td className="px-5 py-3.5">
                             {voter.voted ? (
                               <span className="inline-flex items-center gap-1 text-teal-600 font-semibold bg-teal-100 px-2 py-0.5 rounded-full whitespace-nowrap">
@@ -1217,6 +1231,7 @@ export default function ElectionDetailPage() {
       <VoterImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
+        existingVoters={voters}
         onImport={async (list) => {
           const res = await store.importVoters(electionId, list);
           await refreshData();

@@ -851,9 +851,10 @@ class DataStore {
 
   async addVoter(
     electionId: string,
-    voter: { email: string; full_name?: string }
+    voter: { email: string; full_name?: string; external_id?: string }
   ): Promise<EligibleVoter> {
     const cleanEmail = voter.email.toLowerCase().trim();
+    const cleanExternalId = voter.external_id?.trim() || undefined;
 
     if (!isValidEmail(cleanEmail)) {
       throw new Error("Please provide a valid, well-formed email address (e.g. name@domain.com)");
@@ -863,7 +864,11 @@ class DataStore {
       const res = await fetch(`/api/elections/${electionId}/voters`, {
         method: "POST",
         headers: await this.getAuthHeaders(),
-        body: JSON.stringify({ email: cleanEmail, full_name: voter.full_name }),
+        body: JSON.stringify({
+          email: cleanEmail,
+          full_name: voter.full_name,
+          external_id: cleanExternalId,
+        }),
       });
       if (res.ok) {
         const body = await res.json();
@@ -884,12 +889,21 @@ class DataStore {
       election_id: electionId,
       email: cleanEmail,
       full_name: voter.full_name,
+      external_id: cleanExternalId,
       voted: false,
     };
 
     if (!this.voters[electionId]) this.voters[electionId] = [];
     const existing = this.voters[electionId].find((v) => v.email === newV.email);
     if (existing) throw new Error("A voter with this email already exists in this election");
+    if (cleanExternalId) {
+      const existingId = this.voters[electionId].find(
+        (v) => v.external_id && v.external_id.trim().toUpperCase() === cleanExternalId.toUpperCase()
+      );
+      if (existingId) {
+        throw new Error(`ID "${cleanExternalId}" is already enrolled under ${existingId.email}`);
+      }
+    }
     this.voters[electionId].push(newV);
 
     const el = this.elections.find((e) => e.id === electionId);
@@ -901,8 +915,8 @@ class DataStore {
 
   async importVoters(
     electionId: string,
-    list: { email: string; full_name?: string }[]
-  ): Promise<{ added: number; skipped: number }> {
+    list: { email: string; full_name?: string; external_id?: string }[]
+  ): Promise<{ added: number; skipped: number; duplicates?: { email: number; external_id: number } }> {
     if (isValidUUID(electionId)) {
       try {
         const res = await fetch(`/api/elections/${electionId}/voters`, {
@@ -913,7 +927,11 @@ class DataStore {
         if (res.ok) {
           const body = await res.json();
           await this.getVoters(electionId);
-          return { added: body.added || 0, skipped: body.skipped || 0 };
+          return {
+            added: body.added || 0,
+            skipped: body.skipped || 0,
+            duplicates: body.duplicates,
+          };
         }
       } catch {
         // fallback
